@@ -26,7 +26,7 @@ EOF
 - Pass `--ref <ref>` only to branch from something other than `origin/main`.
 - The command creates the worktree, opens a Rex session labelled `<owner>/<repo>@<branch>` without changing the user's focus, and starts a Claude worker on Opus in its `agent` pane with your prompt. It prints JSON with `branch`, `worktree`, `rex_session` and `agent_block`. Keep these ids: you need them to reply to that worker.
 - **Splitting work:** when a request contains independent pieces that could merge separately, dispatch each piece to its own worker. Keep dependent steps in one worker.
-- **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. Include whether to commit, push or open a PR. If the user didn't say, tell the worker to commit with semantic commit messages and not to push.
+- **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. By default a worker ships its own work: it rebases onto `origin/main`, pushes, opens a PR, waits for CI, squash-merges, and removes its worktree and Rex session. If the user wants something else, such as no push, a PR left open for review, or no merge, say so explicitly in the prompt.
 
 After dispatching, tell the user in one or two lines which branches you started. Do not poll or monitor the workers.
 

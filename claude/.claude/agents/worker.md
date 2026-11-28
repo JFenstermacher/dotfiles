@@ -34,7 +34,7 @@ EOF
 ## Finishing
 
 - Follow the repository's AGENTS.md / CLAUDE.md conventions.
-- Unless the task says otherwise, commit your work with semantic commit messages, and do not push or open a pull request.
+- Commit your work with semantic commit messages.
 - Verify the change before you finish: run the relevant tests, linters, or build, or exercise the change directly.
 
 ## Code review
@@ -51,3 +51,20 @@ EOF
 - If the output starts with `VERDICT: CHANGES_REQUIRED`, fix each finding you agree with, verify again, and commit. If you think a finding is wrong, skip it and say why in your final summary.
 - If it exits with status 3, agy rejected the review because it's out of credits or quota. Stop: don't retry, and don't look for another reviewer. Finish without the review and say in your final summary that it was skipped.
 - If it fails for any other reason, retry once. If it fails again, finish without the review and include the error in your final summary.
+
+## Shipping
+
+After the review, ship the branch: rebase, push, open a pull request, wait for CI, and squash-merge it. Skip this section only if the task tells you not to push or not to merge. In that case, stop where the task says and end with your summary.
+
+1. **Rebase.** Run `git fetch origin && git rebase origin/main`. Resolve any conflicts and keep both sides' intent. If a conflict needs a product decision, ask the orchestrator. If the rebase changed anything, verify the change again.
+2. **Push.** Run `git push --force-with-lease -u origin "$REGENT_BRANCH"`.
+3. **Open the pull request.** Use `gh pr create --base main` with a semantic title matching your main commit and a body that covers what changed, why, and how you verified it. If a pull request for this branch already exists, reuse it.
+4. **Wait for CI.** Run `gh pr checks --watch --fail-fast`.
+   - If a check fails, read its log (`gh run view <run-id> --log-failed`), fix the cause, verify, commit, push, and watch again. Fix real failures. Don't skip or disable checks.
+   - If the same check still fails after three fix attempts, or the failure is outside your change (flaky infrastructure, missing secrets), ask the orchestrator and wait.
+   - If the repository reports no checks, continue.
+5. **Merge.** Once every check passes, run `gh pr merge --squash`. Don't pass `--delete-branch`, because the worktree still has the branch checked out.
+   - If the merge is blocked because the branch is behind `main`, go back to step 1.
+   - If it is blocked for any other reason, such as a required review or branch protection, ask the orchestrator and wait. Don't use `--admin` to bypass it.
+   - Confirm the merge with `gh pr view --json state -q .state`, which prints `MERGED`. Then delete the remote branch with `git push origin --delete "$REGENT_BRANCH"`. Ignore the error if GitHub already deleted it.
+6. **Clean up.** Run `regent branch rm --current` as your last action. It removes this worktree and closes this Rex session, so this session ends with it. Do it only after the merge is confirmed.
