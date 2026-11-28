@@ -21,9 +21,8 @@ rex.action({
 			return
 		end
 
-		local _, focus_err = rex.session.focus_window({ session_id = ctx.session_id, window_id = window.window_id })
-		if focus_err then
-			error(focus_err, 0)
-		end
+		-- The app keeps its own tab selection, so ask the client to show the tab
+		-- rather than changing the session's active window on the server.
+		rex.client.queue("session.select", { session_id = ctx.session_id, window_id = window.window_id })
 	end,
 })

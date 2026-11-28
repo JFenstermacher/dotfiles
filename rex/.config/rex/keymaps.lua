@@ -13,10 +13,11 @@ rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
 rex.bind("ctrl+-", "branch_picker")
 rex.bind("ctrl+a>k", "kill_session")
 rex.bind("ctrl+a>t", "test_ui_pick")
-rex.bind("ctrl+a>b", "client.sidebar.toggle")
+rex.bind("ctrl+a>shift+b", "client.tab_style.toggle")
+rex.bind("cmd+j", "client.tab_style.toggle")
 rex.bind("ctrl+a>n", "branch_add")
 for index = 1, 9 do
-	rex.bind("ctrl+a>" .. index, "goto_window", { index = index })
+	rex.bind("cmd+" .. index, "goto_window", { index = index })
 end
 
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
