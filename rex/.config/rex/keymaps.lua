@@ -5,7 +5,7 @@ rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>h", "branch_home")
 rex.bind("ctrl+a>shift+h", "home_session")
 rex.bind("ctrl+a>shift+d", "dotfiles_session")
-rex.bind("ctrl+a>j", "switch_session")
+rex.bind("ctrl+a>j", "session.switch")
 rex.bind("ctrl+a>p", "repository_picker")
 rex.bind("ctrl+a>o", "toggle_terminal")
 rex.bind("ctrl+a>shift+l", "last_session")
@@ -16,7 +16,7 @@ rex.bind("ctrl+a>t", "test_ui_pick")
 rex.bind("ctrl+a>b", "client.sidebar.toggle")
 rex.bind("ctrl+a>n", "branch_add")
 for index = 1, 9 do
-	rex.bind("ctrl+a>" .. index, "client.tab.goto", { index = index })
+	rex.bind("ctrl+a>" .. index, "goto_window", { index = index })
 end
 
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
@@ -33,3 +33,7 @@ for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) d
 		return true
 	end)
 end
+
+-- GitHub: ctrl+a>g>…
+rex.bind("ctrl+a>g>p", "gh_pr_view")
+rex.bind("ctrl+a>g>r", "gh_repo_view")

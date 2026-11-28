@@ -1,6 +1,6 @@
 local M = {}
 
-local function block_cwd(ctx)
+function M.block_cwd(ctx)
 	local block_id = ctx.block_id
 	if not block_id and ctx.session_id then
 		local view = rex.session.view()
@@ -77,7 +77,7 @@ function M.run(ctx, subcommand, extra_args, opts)
 		args[#args + 1] = arg
 	end
 
-	local cwd = block_cwd(ctx)
+	local cwd = M.block_cwd(ctx)
 	local result, err = rex.exec(args, cwd and { cwd = cwd } or nil)
 	if not result then
 		error(err, 0)

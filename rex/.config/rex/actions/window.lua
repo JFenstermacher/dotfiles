@@ -1,0 +1,29 @@
+-- Go to the Nth window (tab) of the current session only. client.tab.goto
+-- counts tabs across every session shown in the sidebar.
+rex.action({
+	name = "goto_window",
+	title = "Go to Window in Session",
+	run = function(ctx, args)
+		local index = args and tonumber(args.index)
+		if not index then
+			error("goto_window requires an index", 0)
+		end
+		if not ctx.session_id then
+			error("goto_window requires a session", 0)
+		end
+
+		local view, err = rex.session.view({ session_id = ctx.session_id })
+		if not view then
+			error(err or "Failed to read session", 0)
+		end
+		local window = (view.windows or {})[index]
+		if not window then
+			return
+		end
+
+		local _, focus_err = rex.session.focus_window({ session_id = ctx.session_id, window_id = window.window_id })
+		if focus_err then
+			error(focus_err, 0)
+		end
+	end,
+})
