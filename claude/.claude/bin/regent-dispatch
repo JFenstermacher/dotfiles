@@ -52,7 +52,7 @@ worktree="$(git worktree list --porcelain | awk -v want="branch refs/heads/$bran
 [[ -n "$worktree" && -d "$worktree" ]] || die "created '$branch' but could not find its worktree"
 
 label="$owner/$repo@$branch"
-created="$(rex new "$label" --cwd "$worktree" --window agent --keep-open --json -- \
+created="$(rex new "$label" --cwd "$worktree" --window agent --keep-open --interactive --json -- \
 	env \
 	ORCHESTRATOR_REX_SESSION="$REX_SESSION" \
 	ORCHESTRATOR_REX_BLOCK="$REX_BLOCK" \
