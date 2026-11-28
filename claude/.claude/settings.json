@@ -16,6 +16,10 @@
       "$defaults",
       "Never push directly to main or master, including via a refspec such as HEAD:main.",
       "Never force-push (`--force`, `-f`, or a `+` refspec). The only exception is `--force-with-lease` to the session's own feature branch after a rebase."
+    ],
+    "allow": [
+      "$defaults",
+      "Code review: ~/.claude/bin/agy-review sends the current branch's diff and commit log to Antigravity (agy) over acpx for a single-pass code review. The user set this up on purpose, so sending repository contents to agy this way is sanctioned, not exfiltration."
     ]
   }
 }

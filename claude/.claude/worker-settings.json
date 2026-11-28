@@ -5,7 +5,9 @@
       "Bash(gh pr create:*)",
       "Bash(gh pr checks:*)",
       "Bash(gh pr view:*)",
-      "Bash(gh pr merge:*)"
+      "Bash(gh pr merge:*)",
+      "Bash(~/.claude/bin/agy-review:*)",
+      "Bash(/Users/jonathanfenstermacher/.claude/bin/agy-review:*)"
     ],
     "deny": [
       "Bash(git push * main)",
