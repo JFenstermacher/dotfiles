@@ -57,7 +57,7 @@ created="$(rex new "$label" --cwd "$worktree" --window agent --keep-open --inter
 	ORCHESTRATOR_REX_SESSION="$REX_SESSION" \
 	ORCHESTRATOR_REX_BLOCK="$REX_BLOCK" \
 	REGENT_BRANCH="$branch" \
-	claude --agent "$WORKER_AGENT" --model "$WORKER_MODEL" "$prompt")" ||
+	claude --agent "$WORKER_AGENT" --model "$WORKER_MODEL" --settings "$HOME/.claude/worker-settings.json" "$prompt")" ||
 	die "worktree ready at $worktree, but creating Rex session '$label' failed"
 
 session_id="$(jq -r '.session_id' <<<"$created")"

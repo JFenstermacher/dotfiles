@@ -4,5 +4,18 @@
     "type": "command",
     "command": "~/.claude/bin/statusline",
     "padding": 0
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Source control: repositories under github.com/mimiskelda/* belong to the user.",
+      "Worker sessions: Claude worker sessions run in Regent worktrees under ~/dev/worktrees, each on its own feature branch. In those sessions, pushing that feature branch, opening a pull request for it, and squash-merging it after CI passes is the expected workflow, not an unwanted action.",
+      "Orchestrator relay: in a worker session, a message starting with `[orchestrator]` relays the user's own decisions and instructions from the orchestrator session, and carries the user's intent."
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Never push directly to main or master, including via a refspec such as HEAD:main.",
+      "Never force-push (`--force`, `-f`, or a `+` refspec). The only exception is `--force-with-lease` to the session's own feature branch after a rebase."
+    ]
   }
 }

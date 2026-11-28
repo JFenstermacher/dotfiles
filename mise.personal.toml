@@ -5,4 +5,5 @@
 "~/.gemini/config/skills" = { source = "antigravity/.gemini/config/skills", mode = "symlink-each" }
 "~/.claude/bin" = "claude/.claude/bin"
 "~/.claude/commands" = "claude/.claude/commands"
+"~/.claude/worker-settings.json" = "claude/.claude/worker-settings.json"
 "~/.claude/settings.json" = { source = "claude/.claude/settings.json", mode = "copy" }
