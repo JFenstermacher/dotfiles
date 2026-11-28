@@ -1,5 +1,10 @@
-local M = {}
+-- Regent for Rex actions: environment repair and the transport for the
+-- generated client (regent_v1_client.lua, installed by `regent rex-plugin install`).
+local regent_v1 = require("regent_v1_client")
 
+local M = { v1 = regent_v1 }
+
+-- Unchanged from the previous regent.lua: the cwd of the focused block.
 function M.block_cwd(ctx)
 	local block_id = ctx.block_id
 	if not block_id and ctx.session_id then
@@ -35,12 +40,8 @@ function M.block_cwd(ctx)
 	return nil
 end
 
-function M.run(ctx, subcommand, extra_args, opts)
-	local use_client = not opts or opts.client ~= false
-	if use_client and not ctx.client_id then
-		error("Regent commands require a client", 0)
-	end
-
+-- Rex actions inherit neither the shell's mise shims nor the Rex CLI directory.
+local function regent_path()
 	local data_home = os.getenv("MISE_DATA_DIR")
 	if not data_home or data_home == "" then
 		local xdg = os.getenv("XDG_DATA_HOME")
@@ -50,7 +51,6 @@ function M.run(ctx, subcommand, extra_args, opts)
 		data_home = xdg .. "/mise"
 	end
 	local path = data_home .. "/shims:" .. (os.getenv("PATH") or "/usr/bin:/bin")
-	-- Rex actions do not inherit the interactive shell's Rex CLI path.
 	local rex_bin = os.getenv("REX_BIN_DIR")
 	if not rex_bin or rex_bin == "" then
 		local bundled = os.getenv("HOME")
@@ -64,84 +64,60 @@ function M.run(ctx, subcommand, extra_args, opts)
 	if rex_bin and rex_bin ~= "" then
 		path = rex_bin .. ":" .. path
 	end
-
-	local args = { "env", "PATH=" .. path, "regent" }
-	for _, part in ipairs(subcommand) do
-		args[#args + 1] = part
-	end
-	if use_client then
-		args[#args + 1] = "--client"
-		args[#args + 1] = ctx.client_id
-	end
-	for _, arg in ipairs(extra_args or {}) do
-		args[#args + 1] = arg
-	end
-
-	local cwd = M.block_cwd(ctx)
-	local result, err = rex.exec(args, cwd and { cwd = cwd } or nil)
-	if not result then
-		error(err, 0)
-	end
-	if not result.ok then
-		error(result.stderr ~= "" and result.stderr or "Regent command failed", 0)
-	end
-	return result.stdout
+	return path
 end
 
-function M.pick(ctx, title, placeholder, list_cmd, on_select, opts)
-	if not ctx.client_id or not ctx.session_id then
-		error(title .. " requires a client and a session", 0)
+-- Normalizes a finished command to what the client expects: { ok, stdout, stderr }.
+-- h:wait() returns { ok, code, stdout, stderr } (checked with `rex do`).
+local function exec_result(res, err)
+	if type(res) ~= "table" then
+		return nil, tostring(err or "regent did not run")
 	end
-	local stdout = M.run(ctx, list_cmd, nil, { client = false })
-	local items, decode_err = rex.json.decode(stdout)
-	if not items then
-		error(decode_err or "Failed to decode Regent output", 0)
+	local ok = res.ok
+	if ok == nil then
+		local code = res.code or res.exit_code or res.status
+		ok = code == 0
 	end
-	local multiple = opts and opts.multiple == true
-	local picked, err = rex.ui.pick({
-		title = title,
-		placeholder = placeholder,
-		items = items,
-		multiple = multiple,
-	})
-	if err then
-		if err == "cancelled" then
-			return
+	return { ok = ok == true, stdout = res.stdout or "", stderr = res.stderr or "" }
+end
+
+-- The client's transport: runs `regent <argv>` with the request JSON on stdin.
+local function exec(argv, stdin)
+	local args = { "env", "PATH=" .. regent_path(), "regent" }
+	for _, arg in ipairs(argv) do
+		args[#args + 1] = arg
+	end
+	-- rex.exec has no stdin; rex.exec.start does, with stdin = true.
+	local h, err = rex.exec.start(args, { stdin = true })
+	if not h then
+		return nil, tostring(err)
+	end
+	local written, write_err = pcall(function()
+		local ok, e = h:write(stdin)
+		if ok == nil and e ~= nil then
+			error(e, 0)
 		end
-		error(err, 0)
+		h:close_stdin()
+	end)
+	if not written then
+		return nil, "cannot send the request to regent: " .. tostring(write_err)
 	end
-	if multiple then
-		local ids = {}
-		if type(picked) == "string" and picked ~= "" then
-			ids[1] = picked
-		elseif type(picked) == "table" then
-			local list = type(picked.ids) == "table" and picked.ids or picked
-			for _, item in ipairs(list) do
-				local id = type(item) == "table" and item.id or item
-				if type(id) == "string" and id ~= "" then
-					ids[#ids + 1] = id
-				end
-			end
-			if #ids == 0 and type(picked.id) == "string" and picked.id ~= "" then
-				ids[1] = picked.id
-			end
-		end
-		if #ids == 0 then
-			return
-		end
-		on_select(ids)
-		return
+	return exec_result(h:wait())
+end
+
+M.client = regent_v1.new({
+	exec = exec,
+	on_warning = function(warning, method)
+		print("regent: " .. method .. ": " .. tostring(warning.message))
+	end,
+})
+
+-- The RexTarget of an action: its app client and the session it shows.
+function M.target(ctx)
+	if not ctx.client_id then
+		error("Regent actions require a client", 0)
 	end
-	local id
-	if type(picked) == "string" then
-		id = picked
-	elseif type(picked) == "table" then
-		id = picked.id or (picked.ids and picked.ids[1]) or picked[1]
-	end
-	if not id or id == "" then
-		return
-	end
-	on_select(id)
+	return { clientId = ctx.client_id, currentSessionId = ctx.session_id }
 end
 
 return M

@@ -43,13 +43,11 @@ if git show-ref --verify --quiet "refs/heads/$branch"; then
 	die "branch '$branch' already exists; pick another name"
 fi
 
-regent branch add --name "$branch" ${ref:+--ref "$ref"} >&2 ||
+# `branch add` prints "<name>\t<worktree path>" for the branch it created.
+added="$(regent branch add "$branch" ${ref:+--ref "$ref"})" ||
 	die "regent branch add failed for '$branch'"
-
-worktree="$(git worktree list --porcelain | awk -v want="branch refs/heads/$branch" '
-	/^worktree / { path = substr($0, 10) }
-	$0 == want   { print path; exit }')"
-[[ -n "$worktree" && -d "$worktree" ]] || die "created '$branch' but could not find its worktree"
+worktree="$(cut -f2 <<<"$added")"
+[[ -n "$worktree" && -d "$worktree" ]] || die "created '$branch' but regent printed no worktree path: $added"
 
 label="$owner/$repo@$branch"
 created="$(rex new "$label" --cwd "$worktree" --window agent --keep-open --interactive --json -- \
