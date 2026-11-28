@@ -51,6 +51,8 @@ Personal machine only. Run `orch` (`claude --agent orchestrator`, Fable 5.2) ins
 
 Workers delegate exploration and independent work to subagents. They send only questions back, using `~/.claude/bin/ask-orchestrator`, which pastes the question into the orchestrator's pane. The orchestrator relays each question to you and sends your answer back with `~/.claude/bin/rex-prompt`.
 
+After verifying and committing, a worker gets one code review from Antigravity with `~/.claude/bin/agy-review`, passing the task's success criteria on stdin. Claude Code has no ACP client, so the script uses [acpx](https://github.com/openclaw/acpx) (`~/.acpx/config.json` registers `agy acp` as the `agy` agent, with read-only tool approval). agy reviews with the `code-review` skill from `antigravity/`: a single pass that reports only blocking findings on success criteria, data flow, layout, and slop. Exit status 3 means agy is out of credits or quota. The worker then skips the review and doesn't retry.
+
 ## Per-Machine Overrides
 
 Shared dotfiles live in the repo and apply to every machine. Where a machine needs to diverge, add a machine-local file that the shared config picks up conditionally:
@@ -66,6 +68,7 @@ Managed under `[dotfiles]` in `mise.toml`:
 |---|---|---|
 | `ghostty/` | `~/.config/ghostty` | symlink |
 | `rex/` | `~/.config/rex` | symlink |
+| `antigravity/` | `~/.gemini/config/skills` | symlink-each (personal only, `mise.personal.toml`) |
 | `mise/` | `~/.config/mise` | symlink-each |
 | `git/` | `~/.gitconfig`, `~/.gitignore_global` | symlink |
 | `starship/` | `~/.config/starship.toml` | symlink |
@@ -74,5 +77,6 @@ Managed under `[dotfiles]` in `mise.toml`:
 | `nvim/` | `~/.config/nvim`, `~/.config/nvim-writing` | symlink |
 | `herdr/` | `~/.config/herdr` | symlink-each |
 | `claude/` | `~/.claude/{agents,bin,commands}`, `~/.claude/settings.json` | symlink; copy for `settings.json` (personal only, `mise.personal.toml`) |
+| `acpx/` | `~/.acpx/config.json` | symlink (personal only, `mise.personal.toml`) |
 
 Run `mise bootstrap dotfiles apply` after editing any of these to sync them out.

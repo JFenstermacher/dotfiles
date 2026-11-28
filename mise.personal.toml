@@ -1,6 +1,8 @@
 [dotfiles]
 "~/.omp/agent/commands" = "omp/.omp/agent/commands"
 "~/.claude/agents" = "claude/.claude/agents"
+"~/.acpx/config.json" = "acpx/.acpx/config.json"
+"~/.gemini/config/skills" = { source = "antigravity/.gemini/config/skills", mode = "symlink-each" }
 "~/.claude/bin" = "claude/.claude/bin"
 "~/.claude/commands" = "claude/.claude/commands"
 "~/.claude/settings.json" = { source = "claude/.claude/settings.json", mode = "copy" }

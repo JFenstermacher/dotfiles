@@ -1,0 +1,7 @@
+{
+  "defaultPermissions": "approve-reads",
+  "nonInteractivePermissions": "deny",
+  "agents": {
+    "agy": { "argv": ["agy", "acp"] }
+  }
+}

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# One-shot code review of the current branch by Antigravity (agy) over ACP,
+# using agy's `code-review` skill. Success criteria are read from stdin.
+#
+#   agy-review [--base <ref>] <<'EOF'
+#   <success criteria for the change>
+#   EOF
+#
+# Reviews `git diff --merge-base <base>` (committed and uncommitted tracked
+# changes). <base> defaults to origin/HEAD, then main.
+#
+# Exit codes: 0 review printed (check its VERDICT line), 3 agy is out of
+# credits/quota (stop: don't retry), 1 any other failure.
+set -euo pipefail
+
+base=""
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--base) base="$2"; shift 2 ;;
+	-h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) echo "agy-review: unknown argument: $1" >&2; exit 2 ;;
+	esac
+done
+
+die() { echo "agy-review: $*" >&2; exit 1; }
+
+command -v acpx >/dev/null || die "acpx not found on PATH"
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+
+if [[ -z "$base" ]]; then
+	base="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo main)"
+fi
+git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "base ref '$base' not found"
+
+criteria="$(cat)"
+diff="$(git diff --merge-base "$base")"
+[[ -n "$diff" ]] || die "no changes against $base"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+cat >"$tmp/prompt.md" <<EOF
+Use the code-review skill to review this change. It's a single pass: report
+only blocking findings, in the skill's output format. The full diff is below.
+Don't run shell commands (they're denied); read files if you need context.
+
+## Success criteria
+
+${criteria:-(none given: infer them from the diff and commit messages)}
+
+## Commits
+
+$(git log --oneline "$(git merge-base "$base" HEAD)..HEAD")
+
+## Diff against $base
+
+\`\`\`diff
+$diff
+\`\`\`
+EOF
+
+status=0
+acpx --format quiet --approve-reads --non-interactive-permissions deny \
+	--timeout "${AGY_REVIEW_TIMEOUT:-900}" \
+	agy exec --file "$tmp/prompt.md" >"$tmp/out" 2>"$tmp/err" || status=$?
+
+# Only a failed or empty run can be a rejection; a review may mention quotas.
+if [[ $status -ne 0 || ! -s "$tmp/out" ]] &&
+	grep -qiE 'quota|credit|resource[_ ]exhausted|\b429\b|rate.?limit' "$tmp/err" "$tmp/out"; then
+	echo "agy-review: agy rejected the review (out of credits/quota). Skip agy review; don't retry." >&2
+	sed 's/^/  /' "$tmp/err" >&2
+	exit 3
+fi
+
+if [[ $status -ne 0 ]]; then
+	cat "$tmp/err" >&2
+	die "acpx exited with status $status"
+fi
+
+grep -q 'VERDICT:' "$tmp/out" || {
+	cat "$tmp/out" "$tmp/err" >&2
+	die "agy finished without a verdict"
+}
+cat "$tmp/out"

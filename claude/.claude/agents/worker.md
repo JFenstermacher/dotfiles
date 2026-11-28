@@ -36,3 +36,18 @@ EOF
 - Follow the repository's AGENTS.md / CLAUDE.md conventions.
 - Unless the task says otherwise, commit your work with semantic commit messages, and do not push or open a pull request.
 - Verify the change before you finish: run the relevant tests, linters, or build, or exercise the change directly.
+
+## Code review
+
+After you've verified and committed the change, get one review from Antigravity (agy) over ACP. Pass the task's success criteria on stdin:
+
+```bash
+~/.claude/bin/agy-review <<'EOF'
+<the task's success criteria, as a list>
+EOF
+```
+
+- Run it once per task. It's a single-pass review, not a conversation. Don't re-run it to check your fixes.
+- If the output starts with `VERDICT: CHANGES_REQUIRED`, fix each finding you agree with, verify again, and commit. If you think a finding is wrong, skip it and say why in your final summary.
+- If it exits with status 3, agy rejected the review because it's out of credits or quota. Stop: don't retry, and don't look for another reviewer. Finish without the review and say in your final summary that it was skipped.
+- If it fails for any other reason, retry once. If it fails again, finish without the review and include the error in your final summary.
