@@ -44,10 +44,11 @@ if git show-ref --verify --quiet "refs/heads/$branch"; then
 	die "branch '$branch' already exists; pick another name"
 fi
 
-# `branch add` prints "<name>\t<worktree path>" for the branch it created.
+# `branch add` prints "<name>\t<worktree path>" on its first line; with --issue
+# it adds "<repo>#<n>\t<status>" lines after it.
 added="$(regent branch add "$branch" ${ref:+--ref "$ref"} ${issue:+--issue "$issue"})" ||
 	die "regent branch add failed for '$branch'"
-worktree="$(cut -f2 <<<"$added")"
+worktree="$(head -n1 <<<"$added" | cut -f2)"
 [[ -n "$worktree" && -d "$worktree" ]] || die "created '$branch' but regent printed no worktree path: $added"
 
 label="$owner/$repo@$branch"
