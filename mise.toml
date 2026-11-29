@@ -7,6 +7,7 @@
 "~/.config/mise" = { source = "mise/.config/mise", mode = "symlink-each" }
 "~/.gitconfig" = "git/.gitconfig"
 "~/.gitignore_global" = "git/.gitignore_global"
+"~/.npmrc" = "npm/.npmrc"
 "~/.config/starship.toml" = "starship/.config/starship.toml"
 "~/.config/television" = { source = "television/.config/television", mode = "symlink-each" }
 "~/.config/zsh" = "zsh/.config/zsh"

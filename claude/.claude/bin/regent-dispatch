@@ -4,7 +4,7 @@
 # task prompt. Run from inside a Regent-managed checkout, in the orchestrator's
 # Rex pane: the worker is told this pane's ids so it can send questions back.
 #
-#   regent-dispatch --branch <effort>/<prefix> [--ref <ref>] <<'EOF'
+#   regent-dispatch --branch <effort>/<prefix> [--ref <ref>] [--issue <key>] <<'EOF'
 #   <full task prompt>
 #   EOF
 set -euo pipefail
@@ -12,12 +12,13 @@ set -euo pipefail
 WORKER_AGENT="worker"
 WORKER_MODEL="claude-opus-5-5"
 
-branch="" ref=""
+branch="" ref="" issue=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 	--branch) branch="$2"; shift 2 ;;
 	--ref) ref="$2"; shift 2 ;;
-	-h | --help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	--issue) issue="$2"; shift 2 ;;
+	-h | --help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "regent-dispatch: unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
@@ -44,7 +45,7 @@ if git show-ref --verify --quiet "refs/heads/$branch"; then
 fi
 
 # `branch add` prints "<name>\t<worktree path>" for the branch it created.
-added="$(regent branch add "$branch" ${ref:+--ref "$ref"})" ||
+added="$(regent branch add "$branch" ${ref:+--ref "$ref"} ${issue:+--issue "$issue"})" ||
 	die "regent branch add failed for '$branch'"
 worktree="$(cut -f2 <<<"$added")"
 [[ -n "$worktree" && -d "$worktree" ]] || die "created '$branch' but regent printed no worktree path: $added"
@@ -63,5 +64,5 @@ block_id="$(jq -r '.initial_windows[0].block_ids[0]' <<<"$created")"
 
 jq -n \
 	--arg branch "$branch" --arg worktree "$worktree" --arg label "$label" \
-	--arg session "$session_id" --arg block "$block_id" \
-	'{branch: $branch, worktree: $worktree, rex_session_label: $label, rex_session: $session, agent_block: $block}'
+	--arg session "$session_id" --arg block "$block_id" --arg issue "$issue" \
+	'{branch: $branch, worktree: $worktree, rex_session_label: $label, rex_session: $session, agent_block: $block, issue: $issue}'

@@ -59,6 +59,7 @@ After the review, ship the branch: rebase, push, open a pull request, wait for C
 1. **Rebase.** Run `git fetch origin && git rebase origin/main`. Resolve any conflicts and keep both sides' intent. If a conflict needs a product decision, ask the orchestrator. If the rebase changed anything, verify the change again.
 2. **Push.** Run `git push --force-with-lease -u origin "$REGENT_BRANCH"`.
 3. **Open the pull request.** Use `gh pr create --base main` with a semantic title matching your main commit and a body that covers what changed, why, and how you verified it. If a pull request for this branch already exists, reuse it.
+   Then run `regent issue sync` to move the branch's issue to In Review. It is a no-op for a draft pull request or a branch with no issue. If you later mark a draft ready with `gh pr ready`, run `regent issue sync` again.
 4. **Wait for CI.** Run `gh pr checks --watch --fail-fast`.
    - If a check fails, read its log (`gh run view <run-id> --log-failed`), fix the cause, verify, commit, push, and watch again. Fix real failures. Don't skip or disable checks.
    - If the same check still fails after three fix attempts, or the failure is outside your change (flaky infrastructure, missing secrets), ask the orchestrator and wait.

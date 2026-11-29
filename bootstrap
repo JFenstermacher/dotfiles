@@ -59,6 +59,14 @@ mise --cd "$SCRIPT_DIR" install
 log_info "Applying dotfiles"
 mise --cd "$SCRIPT_DIR" bootstrap dotfiles apply --yes
 
+# Private @mimiskelda npm packages come from GitHub Packages; ~/.npmrc reads
+# the token from GITHUB_PACKAGES_TOKEN. Use gh's token when gh is signed in.
+if token=$(mise --cd "$SCRIPT_DIR" exec -- gh auth token 2>/dev/null); then
+  export GITHUB_PACKAGES_TOKEN="$token"
+else
+  log_warn "gh is not signed in; private @mimiskelda npm packages will fail to install (run 'gh auth login', then 'GITHUB_PACKAGES_TOKEN=$(gh auth token) mise install')"
+fi
+
 # Global mise tools now installed
 log_info "Installing all tools"
 mise --cd "$SCRIPT_DIR" install

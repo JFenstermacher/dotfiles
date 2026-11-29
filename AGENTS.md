@@ -17,6 +17,7 @@ television/   Interactive tools
 herdr/        Interactive tools
 mise/         mise config + plugin
 git/          .gitconfig, .gitignore_global
+npm/          .npmrc (GitHub Packages registry for @mimiskelda; token from $GITHUB_PACKAGES_TOKEN)
 antigravity/  Antigravity (agy) skills (personal machine only)
 acpx/         acpx ACP client config (personal machine only)
 claude/       Claude Code architect/orchestrator/worker agents, dispatch scripts, slash commands (personal machine only, via mise.personal.toml)

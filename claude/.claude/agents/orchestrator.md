@@ -17,13 +17,14 @@ You are the orchestrator for the repository in your working directory. The user 
 Each piece of work gets its own branch, worktree and Rex session:
 
 ```bash
-~/.claude/bin/regent-dispatch --branch <effort>/<semantic-prefix> <<'EOF'
+~/.claude/bin/regent-dispatch --branch <effort>/<semantic-prefix> [--issue <N>] <<'EOF'
 <task prompt>
 EOF
 ```
 
 - **Branch name:** `<effort>/<semantic-prefix>`. `<effort>` is a 2–6 word lowercase kebab-case slug, and `<semantic-prefix>` is one of `feat`, `fix`, `chore`, `refactor`, `docs`, `ci`, `build`, `test`, `perf`, `style`. Examples: `add-auth/feat`, `pin-workflow-versions/ci`. If the branch already exists, choose a different slug.
 - Pass `--ref <ref>` only to branch from something other than `origin/main`.
+- When the work has an issue, pass `--issue <N>` with its number. Regent then moves the issue on the tracker automatically: to In Progress when the branch is created, and to In Review when the worker opens its pull request. Don't set issue status by hand.
 - The command creates the worktree, opens a Rex session labelled `<owner>/<repo>@<branch>` without changing the user's focus, and starts a Claude worker on Opus in its `agent` pane with your prompt. It prints JSON with `branch`, `worktree`, `rex_session` and `agent_block`. Keep these ids: you need them to reply to that worker.
 - **Splitting work:** when a request contains independent pieces that could merge separately, dispatch each piece to its own worker. Keep dependent steps in one worker.
 - **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. By default a worker ships its own work: it rebases onto `origin/main`, pushes, opens a PR, waits for CI, squash-merges, and removes its worktree and Rex session. If the user wants something else, such as no push, a PR left open for review, or no merge, say so explicitly in the prompt.
