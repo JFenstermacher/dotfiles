@@ -62,3 +62,8 @@ mise --cd "$SCRIPT_DIR" bootstrap dotfiles apply --yes
 # Global mise tools now installed
 log_info "Installing all tools"
 mise --cd "$SCRIPT_DIR" install
+
+# Generate Regent's Rex Lua client (gitignored) into ~/.config/rex. Regent's
+# mise postinstall hook regenerates it whenever the pinned version changes.
+log_info "Installing Regent's Rex client"
+mise --cd "$SCRIPT_DIR" exec -- regent rex-plugin install

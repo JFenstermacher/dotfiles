@@ -2,8 +2,17 @@ local regent = require("regent")
 local client, v1 = regent.client, regent.v1
 
 -- Runs an action body, turning Regent's error tables into messages Rex can show.
+-- Without the generated client the actions stay defined, so their key bindings
+-- still resolve, and each one tells the user how to install the client.
 local function action(spec)
 	local run = spec.run
+	if regent.missing then
+		spec.run = function()
+			error(regent.missing, 0)
+		end
+		rex.action(spec)
+		return
+	end
 	spec.run = function(ctx)
 		local ok, e = pcall(run, ctx)
 		if not ok then

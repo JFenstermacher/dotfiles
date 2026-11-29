@@ -1,8 +1,19 @@
 -- Regent for Rex actions: environment repair and the transport for the
 -- generated client (regent_v1_client.lua, installed by `regent rex-plugin install`).
-local regent_v1 = require("regent_v1_client")
+--
+-- The client is generated on each machine and not committed. When it is missing,
+-- this module still loads (block_cwd keeps working for other actions), M.missing
+-- explains what to do, and the Regent actions raise that message when run.
+local has_client, regent_v1 = pcall(require, "regent_v1_client")
 
-local M = { v1 = regent_v1 }
+local M = {}
+if has_client then
+	M.v1 = regent_v1
+else
+	M.missing = "Regent's Rex client is not installed (regent_v1_client.lua could not be loaded). "
+		.. "Run `regent rex-plugin install`, then `rex config reload`."
+	rex.log("regent: " .. M.missing .. " Load error: " .. tostring(regent_v1):match("[^\n]*"))
+end
 
 -- Unchanged from the previous regent.lua: the cwd of the focused block.
 function M.block_cwd(ctx)
@@ -105,12 +116,14 @@ local function exec(argv, stdin)
 	return exec_result(h:wait())
 end
 
-M.client = regent_v1.new({
-	exec = exec,
-	on_warning = function(warning, method)
-		print("regent: " .. method .. ": " .. tostring(warning.message))
-	end,
-})
+if has_client then
+	M.client = regent_v1.new({
+		exec = exec,
+		on_warning = function(warning, method)
+			print("regent: " .. method .. ": " .. tostring(warning.message))
+		end,
+	})
+end
 
 -- The RexTarget of an action: its app client and the session it shows.
 function M.target(ctx)
