@@ -1,22 +1,28 @@
 local regent = require("regent")
-local client, v1 = regent.client, regent.v1
+local v1 = regent.v1
 
--- Runs an action body, turning Regent's error tables into messages Rex can show.
+-- The Regent client, with each call turning Regent's error tables into messages
+-- Rex can show. The pcall wraps only the RPC: Rex can't show rex.ui.pick or
+-- rex.ui.input inside a pcall (they return nil, "failed" without asking), so
+-- action bodies that prompt must not run under one.
+local client = setmetatable({}, {
+	__index = function(_, method)
+		return function(_, ...)
+			local ok, result, warnings = pcall(regent.client[method], regent.client, ...)
+			if not ok then
+				error(v1.is_error(result) and tostring(result) or result, 0)
+			end
+			return result, warnings
+		end
+	end,
+})
+
 -- Without the generated client the actions stay defined, so their key bindings
 -- still resolve, and each one tells the user how to install the client.
 local function action(spec)
-	local run = spec.run
 	if regent.missing then
 		spec.run = function()
 			error(regent.missing, 0)
-		end
-		rex.action(spec)
-		return
-	end
-	spec.run = function(ctx)
-		local ok, e = pcall(run, ctx)
-		if not ok then
-			error(v1.is_error(e) and tostring(e) or e, 0)
 		end
 	end
 	rex.action(spec)
@@ -85,7 +91,16 @@ action({
 action({
 	name = "kill_session",
 	title = "Kill Session…",
-	run = function(ctx)
+	-- names: comma-separated labels or IDs, to kill without the picker.
+	args = { names = "string?" },
+	run = function(ctx, args)
+		local names = {}
+		for name in ((args and args.names) or ""):gmatch("[^,]+") do
+			names[#names + 1] = name:match("^%s*(.-)%s*$")
+		end
+		if #names > 0 then
+			return client:remove_sessions({ names = names })
+		end
 		pick("Kill Sessions", "Filter sessions…", session_items(), function(ids)
 			client:remove_sessions({ names = ids })
 		end, true)
