@@ -188,6 +188,40 @@ function _mise_activate() {
   path=("${(@)path:#$shims}")
   eval "$(command mise activate zsh)"
   path=("${(@)path:#$shims}")
+
+  # activate defines its own mise(); keep it behind our wrapper.
+  functions -c mise _mise_activated
+  function mise() { _mise_with_token "$@" }
+}
+
+# Private @mimiskelda npm packages come from GitHub Packages, and ~/.npmrc reads
+# the token from GITHUB_PACKAGES_TOKEN. Fetch it from gh only for the mise
+# commands that install tools, and pass it to that one command, so shell
+# startup stays fast and the token is never exported or written to a file.
+function mise() { _mise_with_token "$@" }
+
+function _mise_with_token() {
+  local -a run=(command mise)
+  (( ${+functions[_mise_activated]} )) && run=(_mise_activated)
+
+  # The subcommand is the first word that is neither a flag nor a flag's value.
+  local arg sub skip=0
+  for arg in "$@"; do
+    if (( skip )); then skip=0; continue; fi
+    case "$arg" in
+      -C|--cd|-E|--env|-P|--profile) skip=1 ;;
+      -*) ;;
+      *) sub=$arg; break ;;
+    esac
+  done
+
+  local token
+  if [[ -z "${GITHUB_PACKAGES_TOKEN:-}" && "$sub" == (install|i|upgrade|up|use|u) ]] \
+    && token=$(command gh auth token 2>/dev/null); then
+    GITHUB_PACKAGES_TOKEN=$token $run "$@"
+  else
+    $run "$@"
+  fi
 }
 
 function dm() {
