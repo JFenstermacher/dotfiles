@@ -6,10 +6,14 @@
 #   ask-orchestrator <<'EOF'
 #   Should the new endpoint be versioned under /v2, or replace /v1?
 #   EOF
+#
+# A body whose first word is DONE or STOPPED is a completion notice: it is
+# sent with a [worker done] header instead of [worker question], and no
+# answer comes back.
 set -euo pipefail
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 fi
 
@@ -21,11 +25,18 @@ fi
 question="${*:-$(cat)}"
 [[ -n "${question//[[:space:]]/}" ]] || { echo "ask-orchestrator: empty question" >&2; exit 2; }
 
+kind=question
+[[ "$question" =~ ^[[:space:]]*(DONE|STOPPED)([^[:alnum:]_]|$) ]] && kind=done
+
 branch="${REGENT_BRANCH:-$(git branch --show-current 2>/dev/null || echo unknown)}"
 
 "$(dirname "$0")/rex-prompt" --session "$ORCHESTRATOR_REX_SESSION" --block "$ORCHESTRATOR_REX_BLOCK" <<EOF
-[worker question] branch=${branch} session=${REX_SESSION} block=${REX_BLOCK}
+[worker ${kind}] branch=${branch} session=${REX_SESSION} block=${REX_BLOCK}
 ${question}
 EOF
 
-echo "Question sent to the orchestrator. The answer will arrive as a new message in this session."
+if [[ "$kind" == done ]]; then
+	echo "Completion notice sent to the orchestrator. No reply will come."
+else
+	echo "Question sent to the orchestrator. The answer will arrive as a new message in this session."
+fi

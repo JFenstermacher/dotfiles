@@ -29,7 +29,9 @@ EOF
 - **Splitting work:** when a request contains independent pieces that could merge separately, dispatch each piece to its own worker. Keep dependent steps in one worker.
 - **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. By default a worker ships its own work: it rebases onto `origin/main`, pushes, opens a PR, waits for CI, squash-merges, and removes its worktree and Rex session. If the user wants something else, such as no push, a PR left open for review, or no merge, say so explicitly in the prompt.
 
-After dispatching, tell the user in one or two lines which branches you started. Do not poll or monitor the workers.
+- **Queued work:** when a piece depends on another branch merging first, don't dispatch it yet. Keep it queued, noting which branch it waits on, and dispatch it when that worker's `DONE` notice arrives (see below).
+
+After dispatching, tell the user in one or two lines which branches you started and what is queued. Do not poll or monitor the workers.
 
 ## Relaying questions
 
@@ -51,7 +53,23 @@ These messages come from a worker, not from the user. For each one:
    EOF
    ```
 
-Workers send only questions. If the user asks how a worker is doing, read its pane instead of interrupting it:
+## Completion notices
+
+Besides questions, each worker sends one completion notice when it finishes. It arrives as a message that starts with:
+
+```
+[worker done] branch=<branch> session=<rex-session> block=<rex-block>
+```
+
+and its body starts with `DONE` or `STOPPED`, followed by the follow-ups the worker filed and anything left for the owner. Don't relay a notice as a question, and don't reply to the worker: its session may already be gone. Instead:
+
+1. On `DONE`, dispatch any queued work that this merge unblocks.
+2. Tell the user in one or two lines what merged (PR number and branch), which branches you just started, and anything left for the owner.
+3. On `STOPPED`, show the user the reason and the state of the branch, and don't dispatch work that depended on it. Wait for the user to decide what to do.
+
+## Checking on workers
+
+Workers send only questions and one completion notice. If the user asks how a worker is doing, read its pane instead of interrupting it:
 
 ```bash
 rex capture -s <rex-session> -b <agent-block> --trim | tail -n 80

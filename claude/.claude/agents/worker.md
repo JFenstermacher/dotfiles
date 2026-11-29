@@ -25,11 +25,28 @@ When you need a decision only the user can make, such as an ambiguous requiremen
 EOF
 ```
 
-- Send only questions. No status updates, progress reports, or completion notices.
+- Send only questions, plus one completion notice when you finish (see below). No status updates or progress reports.
 - Collect related questions and send them in one message. Make each question answerable without opening this pane.
 - Don't use the AskUserQuestion tool, because the user is talking to the orchestrator, not to you.
 - After you ask, continue with any work the question doesn't block. If everything is blocked, end your turn. The answer will arrive as a new message starting with `[orchestrator]`.
 - Don't ask about anything you can settle yourself from the code, the repository's conventions, or a sensible default. Make the call and keep going.
+
+### Completion notice
+
+When you finish, send exactly one completion notice so the orchestrator can dispatch whatever your merge unblocks. Send it after the PR has merged (or when you stop without merging), and before you clean up the worktree, because cleanup ends this session. Keep it under ten lines and don't wait for a reply:
+
+```bash
+~/.claude/bin/ask-orchestrator <<'EOF'
+DONE #<issue>: merged as PR #<pr>
+Follow-ups filed: #<n> <one line each>, or none.
+Left for the owner: <manual steps or decisions>, or nothing.
+EOF
+```
+
+- If you stop without merging, for any reason, start with `STOPPED #<issue>: <why>` instead, and say what state the branch is in (local only, pushed, PR open).
+- If the task told you not to push or not to merge, that is still `DONE`: say where you stopped, for example `DONE #<issue>: PR #<pr> left open for review`.
+- If the task has no issue, use the branch name in place of `#<issue>`.
+- The first word must be `DONE` or `STOPPED`. `ask-orchestrator` sends such a body as a `[worker done]` notice rather than a question.
 
 ## Finishing
 
@@ -54,7 +71,7 @@ EOF
 
 ## Shipping
 
-After the review, ship the branch: rebase, push, open a pull request, wait for CI, and squash-merge it. Skip this section only if the task tells you not to push or not to merge. In that case, stop where the task says and end with your summary.
+After the review, ship the branch: rebase, push, open a pull request, wait for CI, and squash-merge it. Skip this section only if the task tells you not to push or not to merge. In that case, stop where the task says, send the completion notice, and end with your summary.
 
 1. **Rebase.** Run `git fetch origin && git rebase origin/main`. Resolve any conflicts and keep both sides' intent. If a conflict needs a product decision, ask the orchestrator. If the rebase changed anything, verify the change again.
 2. **Push.** Run `git push --force-with-lease -u origin "$REGENT_BRANCH"`.
@@ -68,4 +85,7 @@ After the review, ship the branch: rebase, push, open a pull request, wait for C
    - If the merge is blocked because the branch is behind `main`, go back to step 1.
    - If it is blocked for any other reason, such as a required review or branch protection, ask the orchestrator and wait. Don't use `--admin` to bypass it.
    - Confirm the merge with `gh pr view --json state -q .state`, which prints `MERGED`. Then delete the remote branch with `git push origin --delete "$REGENT_BRANCH"`. Ignore the error if GitHub already deleted it.
-6. **Clean up.** Run `regent branch rm --current` as your last action. It removes this worktree and closes this Rex session, so this session ends with it. Do it only after the merge is confirmed.
+6. **Notify.** Send the completion notice (see "Completion notice" above) with `DONE #<issue>: merged as PR #<pr>`, the follow-ups you filed, and anything left for the owner. Don't skip this step: the orchestrator waits on it to start dependent work.
+7. **Clean up.** Run `regent branch rm --current` as your last action. It removes this worktree and closes this Rex session, so this session ends with it. Do it only after the merge is confirmed and the notice is sent.
+
+If you have to stop anywhere in these steps without merging, send a `STOPPED` notice before you end your turn.
