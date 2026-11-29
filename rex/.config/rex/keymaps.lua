@@ -17,6 +17,10 @@ rex.bind("ctrl+a>shift+b", "client.tab_style.toggle")
 rex.bind("cmd+;", "client.tab_style.toggle")
 rex.bind("cmd+j", "session.switch")
 rex.bind("cmd+k", "kill_session")
+rex.bind("cmd+p", "project_picker")
+rex.bind("cmd+r", "repository_picker")
+-- cmd+r was the client's Refresh Sessions.
+rex.bind("cmd+shift+r", "session.refresh")
 rex.bind("ctrl+a>n", "branch_add")
 for index = 1, 9 do
 	rex.bind("cmd+" .. index, "goto_window", { index = index })
