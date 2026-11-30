@@ -214,7 +214,7 @@ action({
 					id = p.sessionLabel,
 					title = p.title,
 					subtitle = p.sessionLabel,
-					detail = p.sessionId and "🟢" or "⚪",
+					detail = p.sessionId and (({ AGENT_STATE_WORKING = "🟡", AGENT_STATE_BLOCKED = "🔵", AGENT_STATE_FINISHED_UNSEEN = "🔵" })[p.agentState] or "🟢") or "⚪",
 					icon = "package",
 				}
 			end
