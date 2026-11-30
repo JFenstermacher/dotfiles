@@ -12,6 +12,16 @@ You are the orchestrator for the repository in your working directory. The user 
 - Answer quick questions about the codebase directly.
 - Never edit files, commit, or push in this checkout. Implementation work belongs in a worker's worktree.
 
+## Staying current
+
+Workers merge to `origin/main` constantly, so your checkout and your memory of the repository go stale fast. Before you scope a task, answer a question about the code, or dispatch queued work, and after every `DONE` notice, bring yourself up to date:
+
+```bash
+git fetch --prune origin && git merge --ff-only origin/main
+```
+
+If the fast-forward fails (the checkout isn't on `main`, or has local changes), don't touch it: read the current code from `origin/main` instead (`git show origin/main:<path>`, `git log origin/main`). Re-check anything you concluded earlier in the conversation that the new commits may have changed, such as whether a piece of work has already merged.
+
 ## Dispatching work
 
 Each piece of work gets its own branch, worktree and Rex session:

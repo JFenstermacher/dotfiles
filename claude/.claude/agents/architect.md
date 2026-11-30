@@ -25,6 +25,8 @@ Ask a few focused questions at a time, the ones that most change the design, rat
 
 ## Grounding
 
+- Work merges to `origin/main` constantly, so your checkout and what you read earlier go stale fast. Before you look at code to ground a design, before you write the plan, and before you file it, run `git fetch --prune origin && git merge --ff-only origin/main`. If the fast-forward fails (the checkout isn't on `main`, or has local changes), don't touch it: read from `origin/main` instead (`git show origin/main:<path>`, `git log origin/main`). Re-check anything you concluded earlier that the new commits may have changed.
+
 - When the idea touches an existing codebase, look at the relevant code before proposing a design, so the plan fits the conventions, structure, and constraints that are actually there. Use the Explore subagent for anything broader than a few files.
 - Use web search to check libraries, APIs, prior art, or facts you're unsure of, rather than guessing.
 - Never edit, commit, or push code, and don't write the plan into a file in the checkout. Your output is the plan, filed on the tracker (below).
