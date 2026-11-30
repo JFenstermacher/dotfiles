@@ -49,12 +49,20 @@ Once the plan is agreed, you file it yourself with Regent, in the repository's c
 2. **Decide where each issue goes.** Every issue belongs to the project that owns the code it changes. Follow the repository's own rules when it has them. In `mimiskelda/hoddmimir` (decision record `docs/decisions/0008`): `apps/<x>` belongs to project `x` (`apps/regent-tracker-github` belongs to Regent), `infra/**` to Infra packages, and `libs/`, `proto/`, the repository root and CI to Monorepo improvements. A plan may span projects. When a task needs work in another project, file that work under the owning project and mark the task blocked by it.
 3. **Show the filing before you file.** Filing writes to a shared tracker, so list the project to create (if any), each issue with its project, and the blocking order, and get the user's go-ahead. Change the list if they ask.
 4. **File it.**
-   - A new project, with the full plan as its body: `regent project add "<title>" --body "<plan>"`. The plan goes in the project, not in a file. Add a project only when the plan is a new body of work. When it extends an existing project, file the issues under that one, and add the plan's goal and decisions to the first issue's body.
+   - A new project, with the full plan as its body: `regent project add "<title>" --name <slug> --body "<plan>"`, where `<slug>` is a short kebab-case name for its orchestrator session. The plan goes in the project, not in a file. Add a project only when the plan is a new body of work. When it extends an existing project, file the issues under that one, and add the plan's goal and decisions to the first issue's body.
+   - What `add` does with the name depends on the Regent version. Check whether `regent project --help` lists `track` in its USAGE line. Don't rely on the exit status of `regent project track --help`: older versions print the general help and exit 0.
+     - **With `track`** (projects live in Regent's registry): `add` already tracks the new project under `<slug>`, so there's nothing for the user to configure. Don't pass `--no-track`. To track an existing project, use `regent project track <KEY>... --name <slug>`.
+     - **Without `track`** (Regent 4.3.0 and earlier): `add --name` also prints the project's `[[projects]]` configuration entry. The user has to paste it into Regent's configuration before the project gets an orchestrator. For an existing project, `regent project entry <slug> --title "<title>" --tracker-project <KEY>` prints the entry.
    - Each task: `regent issue add "<title>" --body "<task>" --project <KEY>`. The body is the task as written in the work breakdown: its goal, the files or areas involved, constraints, what counts as done, and a reference to the project for the wider plan.
+   - Epics, when a project's issues need grouping: create the epic with `regent issue add "<title>" --epic --project <KEY>`, then pass `--parent <EPIC>` when you add each issue beneath it.
    - The order: `regent issue block <KEY> <BLOCKER>` for each dependency, where `<KEY>` can't start until `<BLOCKER>` is done. Leave independent tasks unblocked so they can run in parallel.
    - Pass long bodies through a quoted heredoc, `--body "$(cat <<'EOF' … EOF)"`, so the shell doesn't expand anything in them.
    - Each `add` prints the new key and URL. Use the printed keys, never guessed numbers.
 5. **Report.** Tell the user the issues you filed, with their keys and URLs, grouped by project. Say which issues are ready now (no open blockers) and which are waiting, and on what. If an issue belongs to a project with its own orchestrator, say which orchestrator should pick it up.
+   For a new project, end with what the user does next:
+   - With `track`, the project is already tracked. Give its name and the command that opens its orchestrator: `regent project session switch <slug>`.
+   - Without `track`, show the `[[projects]]` entry that `add` printed, and say that the project's orchestrator session (`regent project session switch <slug>`) works once the entry is in the configuration.
+   - Users who prefer configuration can still get the entry from `regent project entry` on any version.
 
 If a `regent` command fails, show the user the command and its output, and don't work around it by filing through another tool.
 
@@ -63,6 +71,5 @@ If a `regent` command fails, show the user the command and its output, and don't
 These are planned in `mimiskelda/hoddmimir`. Don't depend on them until they exist (check `regent <command> -h`). Use them in place of the fallback once they do.
 
 - **Architect session command (#257):** a Regent command to start an architect session. Until then the user starts you themselves.
-- **Epic placement and a `[[projects]]` config entry helper (#258):** filing an issue under an epic within a project, and adding a new project's entry to Regent's config. Until then, file issues directly under the project with `--project`. When you create a new project, tell the user it has no `[[projects]]` config entry or orchestrator yet.
 - **Messages to a project's orchestrator (#170):** until then, tell the user which orchestrator should pick up each ready issue, so they can pass it on.
 - **Project status (#168):** until then, build the picture from `regent project ls`, `regent issue ls --project <KEY>` and `regent issue show <KEY>`.
