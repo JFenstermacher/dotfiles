@@ -200,7 +200,8 @@ action({
 	end,
 })
 
--- Lists configured projects and each repository's architect session.
+-- Lists the projects' orchestrator sessions. Regent also lists each repository's
+-- architect session; that one has its own action, architect_session.
 action({
 	name = "project_picker",
 	title = "Switch Project…",
@@ -208,17 +209,32 @@ action({
 		local rex_target = regent.target(ctx)
 		local items = {}
 		for _, p in ipairs(client:list_project_sessions({}).projects) do
-			items[#items + 1] = {
-				id = p.sessionLabel,
-				title = p.title,
-				subtitle = p.sessionLabel,
-				detail = p.sessionId and "🟢" or "⚪",
-				icon = "package",
-			}
+			if p.role ~= v1.ProjectSessionRole.ARCHITECT then
+				items[#items + 1] = {
+					id = p.sessionLabel,
+					title = p.title,
+					subtitle = p.sessionLabel,
+					detail = p.sessionId and "🟢" or "⚪",
+					icon = "package",
+				}
+			end
 		end
 		pick("Switch Project", "Filter projects…", items, function(label)
 			client:switch_project_session({ rex = rex_target, project = { project = label } })
 		end)
+	end,
+})
+
+-- Same as `regent project session architect`: the architect session of the
+-- repository the focused block is in.
+action({
+	name = "architect_session",
+	title = "Go to Architect Session",
+	run = function(ctx)
+		client:switch_project_session({
+			rex = regent.target(ctx),
+			project = { project = "architect", cwd = regent.block_cwd(ctx) },
+		})
 	end,
 })
 
