@@ -19,7 +19,7 @@ rex.bind("ctrl+a>k", "kill_session")
 rex.bind("ctrl+a>shift+l", "last_session")
 rex.bind("ctrl+a>shift+h", "home_session")
 rex.bind("ctrl+a>shift+d", "dotfiles_session")
-rex.bind("ctrl+a>shift+a", "architect_session")
+rex.bind("ctrl+a>a", "architect_session")
 rex.bind("ctrl+a>p", "project_picker")
 rex.bind("ctrl+a>r", "repository_picker")
 
