@@ -1,0 +1,335 @@
+#!/usr/bin/env bash
+# One-shot code review of the current branch. Success criteria are read from
+# stdin.
+#
+#   review [--base <ref>] <<'EOF'
+#   <success criteria for the change>
+#   EOF
+#
+# A single pass: five read-only opencode agents (GPT Terra 6.1 on OpenRouter,
+# one concern each: control flow, concurrency, security, contracts, criteria)
+# review the change in parallel and report findings as JSON, then Claude
+# Sonnet checks each finding against the code once and keeps the real ones.
+#
+# Reviews `git diff --merge-base <base>` (committed and uncommitted tracked
+# changes). <base> defaults to origin/HEAD, then main.
+#
+# It runs at most once per worktree: after a review is printed, later runs
+# refuse with exit 4, so a worker can't loop review -> fix -> review. Remove
+# $(git rev-parse --git-dir)/review-done by hand to allow another review.
+#
+# Exit codes: 0 review printed (check its VERDICT line), 3 every pass was
+# rejected for credits/quota (stop: don't retry), 4 already reviewed (stop:
+# don't retry), 1 any other failure.
+set -euo pipefail
+
+PASSES=(control-flow concurrency security contracts criteria)
+VERIFY_MODEL="claude-sonnet-5-5"
+PASS_TIMEOUT="${REVIEW_PASS_TIMEOUT:-900}"
+VERIFY_TIMEOUT="${REVIEW_VERIFY_TIMEOUT:-900}"
+
+base=""
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--base) base="$2"; shift 2 ;;
+	-h | --help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	*) echo "review: unknown argument: $1" >&2; exit 2 ;;
+	esac
+done
+
+die() { echo "review: $*" >&2; exit 1; }
+
+for tool in opencode claude python3 timeout; do
+	command -v "$tool" >/dev/null || die "$tool not found on PATH"
+done
+git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
+cd "$(git rev-parse --show-toplevel)"
+
+done_marker="$(git rev-parse --absolute-git-dir)/review-done"
+if [[ -e "$done_marker" ]]; then
+	echo "review: this worktree was already reviewed ($(cat "$done_marker")). It runs once per task: don't re-run it, act on the first review." >&2
+	exit 4
+fi
+
+if [[ -z "$base" ]]; then
+	base="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo main)"
+fi
+git rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "base ref '$base' not found"
+
+criteria="$(cat)"
+diff="$(git diff --merge-base "$base")"
+[[ -n "$diff" ]] || die "no changes against $base"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Mark the worktree reviewed once a verdict has been printed.
+mark_done() { date '+%Y-%m-%d %H:%M' >"$done_marker"; }
+
+context="## Success criteria
+
+${criteria:-(none given: infer them from the diff and commit messages)}
+
+## Commits
+
+$(git log --oneline "$(git merge-base "$base" HEAD)..HEAD")
+
+## Diff against $base
+
+\`\`\`\`\`diff
+$diff
+\`\`\`\`\`"
+
+cat >"$tmp/request.md" <<EOF
+# Review request
+
+Review this change for your concern only. Read files in the repository when
+the diff alone isn't enough to confirm a finding.
+
+## Output contract
+
+End your reply with exactly one fenced \`\`\`json block and nothing after it:
+
+\`\`\`json
+{"findings": [
+  {
+    "file": "path/relative/to/repo/root",
+    "line": 42,
+    "severity": "blocking",
+    "claim": "The defect, in one or two sentences.",
+    "evidence": "The code that proves it, quoted with file:line, and the input or sequence that triggers it.",
+    "fix": "The concrete change to make."
+  }
+]}
+\`\`\`
+
+- severity: "blocking" (wrong behaviour, data loss, a security hole, or an
+  unmet success criterion), "major" (a real defect on a plausible path), or
+  "minor" (real but low impact). Never use it for style.
+- line: the line in the file as it is now (after the change). Use 0 only when
+  the finding is about a missing file.
+- At most 8 findings, most severe first. Return {"findings": []} when your
+  concern has nothing real to report. Don't invent findings to fill the list.
+
+$context
+EOF
+
+# Pull the findings JSON out of one pass's `opencode run --format json` event
+# stream, validate it, and tag each finding with the pass's concern.
+parse_pass() {
+	python3 -I - "$1" "$2" <<'PY'
+import json, re, sys
+
+events_path, concern = sys.argv[1], sys.argv[2]
+texts, errors = [], []
+for raw in open(events_path, encoding="utf-8", errors="replace"):
+    try:
+        ev = json.loads(raw)
+    except ValueError:
+        continue
+    part = ev.get("part") or {}
+    if ev.get("type") == "text" and part.get("text"):
+        texts.append(part["text"])
+    elif ev.get("type") == "error" or "error" in ev:
+        errors.append(json.dumps(ev.get("error", ev))[:500])
+
+def fail(msg):
+    for e in errors:
+        print("  " + e, file=sys.stderr)
+    sys.exit(f"{concern}: {msg}")
+
+if not texts:
+    fail("no reply")
+reply = texts[-1]
+blocks = re.findall(r"```json\s*\n(.*?)\n```", reply, re.S)
+try:
+    data = json.loads(blocks[-1] if blocks else reply)
+except ValueError as e:
+    fail(f"reply is not valid JSON ({e})")
+
+findings = data.get("findings") if isinstance(data, dict) else None
+if not isinstance(findings, list):
+    fail('reply has no "findings" array')
+out = []
+for f in findings:
+    if not isinstance(f, dict):
+        fail("a finding is not an object")
+    for key in ("file", "claim", "evidence"):
+        if not isinstance(f.get(key), str) or not f[key].strip():
+            fail(f'a finding has no "{key}"')
+    if f.get("severity") not in ("blocking", "major", "minor"):
+        fail(f"a finding has severity {f.get('severity')!r}")
+    line = f.get("line")
+    if isinstance(line, str) and line.isdigit():
+        line = int(line)
+    if not isinstance(line, int) or line < 0:
+        fail(f"a finding has line {f.get('line')!r}")
+    out.append({"concern": concern, "file": f["file"], "line": line,
+                "severity": f["severity"], "claim": f["claim"],
+                "evidence": f["evidence"], "fix": str(f.get("fix") or "")})
+json.dump(out, sys.stdout)
+PY
+}
+
+# Run one pass, retrying once if it fails or returns unusable output.
+run_pass() {
+	local name="$1" attempt
+	for attempt in 1 2; do
+		timeout "$PASS_TIMEOUT" opencode run --agent "review-$name" --archived \
+			--title "review: $name" --format json --file "$tmp/request.md" \
+			"Review the change in the attached request for your concern, and reply in its output contract." \
+			>"$tmp/$name.events" 2>>"$tmp/$name.err" || true
+		parse_pass "$tmp/$name.events" "$name" >"$tmp/$name.json" 2>>"$tmp/$name.err" && return 0
+	done
+	return 1
+}
+
+pids=()
+for name in "${PASSES[@]}"; do
+	run_pass "$name" &
+	pids+=("$!")
+done
+
+failed=() quota=0
+for i in "${!PASSES[@]}"; do
+	name="${PASSES[$i]}"
+	if ! wait "${pids[$i]}"; then
+		failed+=("$name")
+		if grep -qiE 'insufficient.?credits|quota|resource[_ ]exhausted|\b402\b|\b429\b|rate.?limit' \
+			"$tmp/$name.err" "$tmp/$name.events" 2>/dev/null; then
+			quota=$((quota + 1))
+		fi
+	fi
+done
+
+if [[ ${#failed[@]} -eq ${#PASSES[@]} ]]; then
+	for name in "${PASSES[@]}"; do sed "s/^/  /" "$tmp/$name.err" >&2; done
+	if [[ $quota -gt 0 ]]; then
+		echo "review: OpenRouter rejected the review (out of credits/quota). Skip the review; don't retry." >&2
+		exit 3
+	fi
+	die "every review pass failed"
+fi
+
+notes=()
+if [[ ${#failed[@]} -gt 0 ]]; then
+	notes+=("Passes that failed and were skipped: ${failed[*]}.")
+	for name in "${failed[@]}"; do sed "s/^/  /" "$tmp/$name.err" >&2; done
+fi
+
+# Merge the passes' findings and number them F1..Fn.
+python3 -I - "$tmp" "${PASSES[@]}" >"$tmp/findings.json" <<'PY'
+import json, os, sys
+tmp, names = sys.argv[1], sys.argv[2:]
+merged = []
+for name in names:
+    path = os.path.join(tmp, name + ".json")
+    if os.path.exists(path) and os.path.getsize(path):
+        merged.extend(json.load(open(path)))
+for i, f in enumerate(merged, 1):
+    f["id"] = f"F{i}"
+json.dump(merged, sys.stdout, indent=1)
+PY
+
+print_notes() {
+	[[ ${#notes[@]} -eq 0 ]] && return 0
+	echo
+	echo "Notes:"
+	printf -- '- %s\n' "${notes[@]}"
+}
+
+if [[ "$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$tmp/findings.json")" == 0 ]]; then
+	echo "VERDICT: APPROVE"
+	print_notes
+	mark_done
+	exit 0
+fi
+
+cat >"$tmp/verify.md" <<EOF
+You are verifying findings that automated review passes reported on a code
+change. The passes are often wrong: they misread code, miss guards elsewhere,
+or report the same defect twice. Check every finding against the actual code
+in this repository (read the files; the diff alone is not enough) and decide:
+
+- "confirmed": the defect is real and reachable as claimed. Set severity to
+  what it really is, which may be lower or higher than reported.
+- "rejected": the claim is wrong, unreachable, out of the change's blast
+  radius, or a style preference. Say what the pass missed.
+- "duplicate": the same defect as an earlier finding; name its id in reason.
+
+Return a verdict for every finding id. Keep each reason to one or two
+sentences. You only read: don't edit files or run commands.
+
+## Findings
+
+\`\`\`json
+$(cat "$tmp/findings.json")
+\`\`\`
+
+$context
+EOF
+
+schema='{"type":"object","required":["verdicts"],"properties":{"verdicts":{"type":"array","items":{"type":"object","required":["id","status","severity","reason"],"properties":{"id":{"type":"string"},"status":{"enum":["confirmed","rejected","duplicate"]},"severity":{"enum":["blocking","major","minor"]},"reason":{"type":"string"}}}}}}'
+
+verified=0
+for attempt in 1 2; do
+	if timeout "$VERIFY_TIMEOUT" claude -p --model "$VERIFY_MODEL" --no-session-persistence \
+		--permission-mode default --tools Read,Grep,Glob --allowedTools Read,Grep,Glob \
+		--output-format json --json-schema "$schema" \
+		<"$tmp/verify.md" >"$tmp/verify.out" 2>>"$tmp/verify.err" &&
+		python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); json.dump(d["structured_output"]["verdicts"], open(sys.argv[2],"w"))' \
+			"$tmp/verify.out" "$tmp/verdicts.json" 2>>"$tmp/verify.err"; then
+		verified=1
+		break
+	fi
+done
+
+if [[ $verified -eq 0 ]]; then
+	sed "s/^/  /" "$tmp/verify.err" >&2
+	echo "[]" >"$tmp/verdicts.json"
+	notes+=("The Sonnet verifier failed, so these findings are unverified: check each one against the code before acting on it.")
+fi
+
+python3 -I - "$tmp/findings.json" "$tmp/verdicts.json" "$verified" <<'PY'
+import json, sys
+findings = json.load(open(sys.argv[1]))
+verdicts = {v["id"]: v for v in json.load(open(sys.argv[2]))}
+verified = sys.argv[3] == "1"
+rank = {"blocking": 0, "major": 1, "minor": 2}
+
+kept, rejected = [], 0
+for f in findings:
+    v = verdicts.get(f["id"])
+    if verified and (v is None or v["status"] != "confirmed"):
+        rejected += 1
+        continue
+    if v:
+        f["severity"] = v["severity"]
+    kept.append(f)
+kept.sort(key=lambda f: rank[f["severity"]])
+
+required = [f for f in kept if f["severity"] != "minor"]
+minor = [f for f in kept if f["severity"] == "minor"]
+if not verified:
+    print("VERDICT: UNVERIFIED")
+else:
+    print("VERDICT: " + ("CHANGES_REQUIRED" if required else "APPROVE"))
+
+def show(items, start=1):
+    for n, f in enumerate(items, start):
+        loc = f"{f['file']}:{f['line']}" if f["line"] else f["file"]
+        print(f"\n{n}. [{f['concern']}|{f['severity']}] {loc}: {f['claim']}")
+        print(f"   Evidence: {f['evidence']}")
+        if f["fix"]:
+            print(f"   Fix: {f['fix']}")
+
+show(required)
+if minor:
+    print("\nMinor (fix if cheap):")
+    show(minor, len(required) + 1)
+if verified and rejected:
+    print(f"\n({rejected} finding(s) rejected or merged as duplicates by the verifier.)")
+PY
+
+print_notes
+mark_done
