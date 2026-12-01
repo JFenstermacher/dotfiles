@@ -27,7 +27,7 @@ jj = "latest"
 neovim = "0.12.5"
 television = "0.15.8"
 aube = "1.26.0"
-"github:mimiskelda/hoddmimir" = { version = "4.5.1", version_prefix = "regent-cli-v", matching_regex = "^regent-(darwin-arm64|linux-(arm64|x64))$", bin = "regent", postinstall = '[ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/rex" ] || "$MISE_TOOL_INSTALL_PATH/regent" rex-plugin install', os = ["macos", "linux"] }
+"github:mimiskelda/hoddmimir" = { version = "4.6.0", version_prefix = "regent-cli-v", matching_regex = "^regent-(darwin-arm64|linux-(arm64|x64))$", bin = "regent", postinstall = '[ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/rex" ] || "$MISE_TOOL_INSTALL_PATH/regent" rex-plugin install', os = ["macos", "linux"] }
 "npm:@mimiskelda/regent-tracker-github" = "1.2.0"
 "mimiskelda:sessionizer" = { version = "latest" }
 "aqua:ogulcancelik/herdr" = "0.9.0"
