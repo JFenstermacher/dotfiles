@@ -92,9 +92,16 @@ local function exec_result(res, err)
 	return { ok = ok == true, stdout = res.stdout or "", stderr = res.stderr or "" }
 end
 
--- The client's transport: runs `regent <argv>` with the request JSON on stdin.
-local function exec(argv, stdin)
-	local args = { "env", "PATH=" .. regent_path(), "regent" }
+-- The client's transport: runs `regent <argv>` with the request JSON on stdin,
+-- with the variables in `unset` removed from its environment.
+local function exec(argv, stdin, unset)
+	local args = { "env" }
+	for _, name in ipairs(unset or {}) do
+		args[#args + 1] = "-u"
+		args[#args + 1] = name
+	end
+	args[#args + 1] = "PATH=" .. regent_path()
+	args[#args + 1] = "regent"
 	for _, arg in ipairs(argv) do
 		args[#args + 1] = arg
 	end
@@ -116,12 +123,21 @@ local function exec(argv, stdin)
 	return exec_result(h:wait())
 end
 
+local function on_warning(warning, method)
+	print("regent: " .. method .. ": " .. tostring(warning.message))
+end
+
 if has_client then
-	M.client = regent_v1.new({
-		exec = exec,
-		on_warning = function(warning, method)
-			print("regent: " .. method .. ": " .. tostring(warning.message))
+	M.client = regent_v1.new({ exec = exec, on_warning = on_warning })
+	-- Calls made as the owner rather than as the session the action runs in:
+	-- without REX_SESSION and REX_BLOCK (and with no currentSessionId in the
+	-- request), Regent sees a sender in neither a project nor a branch session,
+	-- so a project request is labelled from=owner.
+	M.owner_client = regent_v1.new({
+		exec = function(argv, stdin)
+			return exec(argv, stdin, { "REX_SESSION", "REX_BLOCK" })
 		end,
+		on_warning = on_warning,
 	})
 end
 

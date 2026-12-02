@@ -5,17 +5,22 @@ local v1 = regent.v1
 -- Rex can show. The pcall wraps only the RPC: Rex can't show rex.ui.pick or
 -- rex.ui.input inside a pcall (they return nil, "failed" without asking), so
 -- action bodies that prompt must not run under one.
-local client = setmetatable({}, {
-	__index = function(_, method)
-		return function(_, ...)
-			local ok, result, warnings = pcall(regent.client[method], regent.client, ...)
-			if not ok then
-				error(v1.is_error(result) and tostring(result) or result, 0)
+local function wrap(target)
+	return setmetatable({}, {
+		__index = function(_, method)
+			return function(_, ...)
+				local ok, result, warnings = pcall(target[method], target, ...)
+				if not ok then
+					error(v1.is_error(result) and tostring(result) or result, 0)
+				end
+				return result, warnings
 			end
-			return result, warnings
-		end
-	end,
-})
+		end,
+	})
+end
+local client = wrap(regent.client)
+-- The same calls made as the owner; see regent.owner_client.
+local owner_client = wrap(regent.owner_client)
 
 -- Without the generated client the actions stay defined, so their key bindings
 -- still resolve, and each one tells the user how to install the client.
@@ -222,6 +227,57 @@ action({
 		pick("Switch Project", "Filter projects…", items, function(label)
 			client:switch_project_session({ rex = rex_target, project = { project = label } })
 		end)
+	end,
+})
+
+-- Like `regent project message send --all`, but every orchestrator gets the
+-- request, the one the owner is focused in too, labelled from=owner. Reports
+-- each project's outcome in a picker; picking one switches to it.
+action({
+	name = "project_message_all",
+	title = "Message All Projects…",
+	run = function(ctx)
+		local rex_target = regent.target(ctx)
+		local value, err = rex.ui.input({ title = "Message All Projects", placeholder = "Message…" })
+		if err then
+			if err == "cancelled" then
+				return
+			end
+			error(err, 0)
+		end
+		local text = type(value) == "table" and value.value or value
+		text = type(text) == "string" and text:match("^%s*(.-)%s*$") or ""
+		if text == "" then
+			return
+		end
+
+		local items, reached, total = {}, 0, 0
+		for _, p in ipairs(owner_client:list_project_sessions({}).projects) do
+			if p.role == v1.ProjectSessionRole.ORCHESTRATOR then
+				total = total + 1
+				local ok, result = pcall(owner_client.send_project_message, owner_client, {
+					project = { project = p.sessionLabel },
+					kind = v1.ProjectMessageKind.REQUEST,
+					text = text,
+				})
+				local detail
+				if not ok then
+					detail = "❌ " .. tostring(result):gsub("%s+", " ")
+				else
+					reached = reached + 1
+					detail = result.delivered and "✅ delivered" or ("🕓 queued: " .. (result.reason or ""))
+				end
+				items[#items + 1] = { id = p.sessionLabel, title = p.title, subtitle = p.sessionLabel, detail = detail, icon = "package" }
+			end
+		end
+
+		local summary = ("Sent to %d of %d Projects"):format(reached, total)
+		if total > 0 then
+			pick(summary, "Filter projects…", items, function(label)
+				client:switch_project_session({ rex = rex_target, project = { project = label } })
+			end)
+		end
+		return summary
 	end,
 })
 
