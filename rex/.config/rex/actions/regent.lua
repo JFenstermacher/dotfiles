@@ -296,3 +296,19 @@ action({
 		client:toggle_terminal({ rex = { currentSessionId = ctx.session_id } })
 	end,
 })
+
+-- Regent's code pane. The method may not exist in the installed Regent client
+-- yet; the action then fails with a message saying so.
+action({
+	name = "toggle_code_pane",
+	title = "Toggle Code Pane",
+	run = function(ctx)
+		if not ctx.session_id then
+			error("Toggle code pane requires a session", 0)
+		end
+		if not regent.client.toggle_code_pane then
+			error("Regent has no code pane (toggle_code_pane is not in its Rex client)", 0)
+		end
+		client:toggle_code_pane({ rex = { currentSessionId = ctx.session_id } })
+	end,
+})

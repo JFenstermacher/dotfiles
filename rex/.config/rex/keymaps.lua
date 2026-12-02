@@ -4,7 +4,7 @@ rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
 rex.bind("ctrl+a>[", "copy_mode")
 
 -- Tabs, windows and panes
-rex.bind("ctrl+a>c", "client.tab.new")
+rex.bind("ctrl+a>c", "toggle_code_pane")
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>o", "toggle_terminal")
@@ -19,6 +19,7 @@ rex.bind("ctrl+a>k", "kill_session")
 rex.bind("ctrl+a>shift+l", "last_session")
 rex.bind("ctrl+a>shift+h", "home_session")
 rex.bind("ctrl+a>shift+d", "dotfiles_session")
+rex.bind("ctrl+a>d", "dotfiles_session")
 rex.bind("ctrl+a>a", "architect_session")
 rex.bind("ctrl+a>r", "repository_picker")
 
@@ -26,8 +27,6 @@ rex.bind("ctrl+a>r", "repository_picker")
 rex.bind("ctrl+a>h", "branch_home")
 rex.bind("ctrl+a>n", "branch_add")
 rex.bind("ctrl+-", "branch_picker")
-
-rex.bind("ctrl+a>t", "test_ui_pick")
 
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
 	rex.bind("ctrl+" .. key, function(ctx)
@@ -49,5 +48,5 @@ rex.bind("ctrl+a>g>p", "gh_pr_view")
 rex.bind("ctrl+a>g>r", "gh_repo_view")
 
 -- Projects: ctrl+a>p>…
-rex.bind("ctrl+a>p>l", "project_picker")
+rex.bind("ctrl+a>p>s", "project_picker")
 rex.bind("ctrl+a>p>m", "project_message_all")
