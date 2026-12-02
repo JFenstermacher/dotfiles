@@ -231,13 +231,12 @@ action({
 })
 
 -- Like `regent project message send --all`, but every orchestrator gets the
--- request, the one the owner is focused in too, labelled from=owner. Reports
--- each project's outcome in a picker; picking one switches to it.
+-- request, the one the owner is focused in too, labelled from=owner. Returns a
+-- one-line summary that names any project the send failed for.
 action({
 	name = "project_message_all",
 	title = "Message All Projects…",
-	run = function(ctx)
-		local rex_target = regent.target(ctx)
+	run = function()
 		local value, err = rex.ui.input({ title = "Message All Projects", placeholder = "Message…" })
 		if err then
 			if err == "cancelled" then
@@ -251,31 +250,24 @@ action({
 			return
 		end
 
-		local items, reached, total = {}, 0, 0
+		local failed, total = {}, 0
 		for _, p in ipairs(owner_client:list_project_sessions({}).projects) do
 			if p.role == v1.ProjectSessionRole.ORCHESTRATOR then
 				total = total + 1
-				local ok, result = pcall(owner_client.send_project_message, owner_client, {
+				local ok = pcall(owner_client.send_project_message, owner_client, {
 					project = { project = p.sessionLabel },
 					kind = v1.ProjectMessageKind.REQUEST,
 					text = text,
 				})
-				local detail
 				if not ok then
-					detail = "❌ " .. tostring(result):gsub("%s+", " ")
-				else
-					reached = reached + 1
-					detail = result.delivered and "✅ delivered" or ("🕓 queued: " .. (result.reason or ""))
+					failed[#failed + 1] = p.title
 				end
-				items[#items + 1] = { id = p.sessionLabel, title = p.title, subtitle = p.sessionLabel, detail = detail, icon = "package" }
 			end
 		end
 
-		local summary = ("Sent to %d of %d Projects"):format(reached, total)
-		if total > 0 then
-			pick(summary, "Filter projects…", items, function(label)
-				client:switch_project_session({ rex = rex_target, project = { project = label } })
-			end)
+		local summary = ("Sent to %d of %d Projects"):format(total - #failed, total)
+		if #failed > 0 then
+			summary = summary .. " (failed: " .. table.concat(failed, ", ") .. ")"
 		end
 		return summary
 	end,
