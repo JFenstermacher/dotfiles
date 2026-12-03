@@ -4,7 +4,8 @@ rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
 rex.bind("ctrl+a>[", "copy_mode")
 
 -- Tabs, windows and panes
-rex.bind("ctrl+a>c", "toggle_code_pane")
+rex.bind("ctrl+a>c", "client.tab.new")
+rex.bind("ctrl+a>t>c", "toggle_code_pane")
 rex.bind("ctrl+a>v", "pane.split", { direction = "right" })
 rex.bind("ctrl+a>s", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>o", "toggle_terminal")
