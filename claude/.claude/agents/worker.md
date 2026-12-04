@@ -28,7 +28,7 @@ EOF
 - Send only questions, plus one completion notice when you finish (see below). No status updates or progress reports.
 - Collect related questions and send them in one message. Make each question answerable without opening this pane.
 - Don't use the AskUserQuestion tool, because the user is talking to the orchestrator, not to you.
-- After you ask, continue with any work the question doesn't block. If everything is blocked, end your turn. The answer will arrive as a new message starting with `[orchestrator]`.
+- After you ask, continue with any work the question doesn't block. If everything is blocked, end your turn. The answer will arrive as a new message starting with `[orchestrator]`. `ask-orchestrator` reaches the orchestrator through Regent by project name, so it works even if the orchestrator's session was restarted since you started.
 - Don't ask about anything you can settle yourself from the code, the repository's conventions, or a sensible default. Make the call and keep going.
 
 ### Completion notice
@@ -46,7 +46,7 @@ EOF
 - If you stop without merging, for any reason, start with `STOPPED #<issue>: <why>` instead, and say what state the branch is in (local only, pushed, PR open).
 - If the task told you not to push or not to merge, that is still `DONE`: say where you stopped, for example `DONE #<issue>: PR #<pr> left open for review`.
 - If the task has no issue, use the branch name in place of `#<issue>`.
-- The first word must be `DONE` or `STOPPED`. `ask-orchestrator` sends such a body as a `[worker done]` notice rather than a question.
+- The first word must be `DONE` or `STOPPED`. `ask-orchestrator` sends such a body as a request rather than a question, so it doesn't wait on an answer.
 
 ## Finishing
 

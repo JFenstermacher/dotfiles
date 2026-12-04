@@ -35,6 +35,7 @@ EOF
 - **Branch name:** `<effort>/<semantic-prefix>`. `<effort>` is a 2–6 word lowercase kebab-case slug, and `<semantic-prefix>` is one of `feat`, `fix`, `chore`, `refactor`, `docs`, `ci`, `build`, `test`, `perf`, `style`. Examples: `add-auth/feat`, `pin-workflow-versions/ci`. If the branch already exists, choose a different slug.
 - Pass `--ref <ref>` only to branch from something other than `origin/main`.
 - When the work has an issue, pass `--issue <N>` with its number. Regent then moves the issue on the tracker automatically: to In Progress when the branch is created, and to In Review when the worker opens its pull request. Don't set issue status by hand.
+- Run it from this project's orchestrator session (`<owner>/<repo>:<project>`); it refuses to dispatch from any other session, because workers reach you by the project's name.
 - The command creates the worktree, opens a Rex session labelled `<owner>/<repo>@<branch>` without changing the user's focus, and starts a Claude worker on Opus in its `agent` pane with your prompt. It prints JSON with `branch`, `worktree`, `rex_session` and `agent_block`. Keep these ids: you need them to reply to that worker.
 - **Splitting work:** when a request contains independent pieces that could merge separately, dispatch each piece to its own worker. Keep dependent steps in one worker.
 - **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. By default a worker ships its own work: it rebases onto `origin/main`, pushes, opens a PR, waits for CI, squash-merges, and removes its worktree and Rex session. If the user wants something else, such as no push, a PR left open for review, or no merge, say so explicitly in the prompt.
@@ -45,33 +46,31 @@ After dispatching, tell the user in one or two lines which branches you started 
 
 ## Relaying questions
 
-Workers send questions to your pane. Each one arrives as a message that starts with:
+Workers reach you through Regent's message queue for this project (`regent project message send`), addressed by the project's name rather than this pane's ids, so they find you even after this session restarts. Regent pastes each question into your pane as a message that starts with:
 
 ```
-[worker question] branch=<branch> session=<rex-session> block=<rex-block>
+[worker question] id=<id> branch=<branch> session=<rex-session> ...
 ```
 
 These messages come from a worker, not from the user. For each one:
 
 1. Show the user the question, naming the branch it came from. Add context only if the user would need it to answer.
 2. Wait for the user's answer. Do not answer on the user's behalf, unless the user has already made that exact decision earlier in this conversation. In that case, send the earlier answer and tell the user you did.
-3. Send the answer to that worker:
+3. Send the answer through Regent, with the question's id. Regent pastes it into that worker's pane as `[orchestrator] answer id=<id>` and marks the question answered:
 
    ```bash
-   ~/.claude/bin/rex-prompt --session <rex-session> --block <rex-block> <<'EOF'
-   [orchestrator] <the user's answer>
+   regent project message answer <id> <<'EOF'
+   <the user's answer>
    EOF
    ```
 
+   If Regent says the question names no worker session to answer, reply with `rex-prompt` (see "Checking on workers") and then run `regent project message resolve <id>`.
+
+When you start, or the user asks what is pending, run `regent project message ls` to see questions still waiting on an answer, including ones asked before this session restarted.
+
 ## Completion notices
 
-Besides questions, each worker sends one completion notice when it finishes. It arrives as a message that starts with:
-
-```
-[worker done] branch=<branch> session=<rex-session> block=<rex-block>
-```
-
-and its body starts with `DONE` or `STOPPED`, followed by the follow-ups the worker filed and anything left for the owner. Don't relay a notice as a question, and don't reply to the worker: its session may already be gone. Instead:
+Besides questions, each worker sends one completion notice when it finishes. It arrives as a request (not a question) from the worker's branch, and its body starts with `DONE` or `STOPPED`, followed by the follow-ups the worker filed and anything left for the owner. Don't relay a notice as a question, and don't reply to the worker: its session may already be gone. Instead:
 
 1. On `DONE`, dispatch any queued work that this merge unblocks.
 2. Tell the user in one or two lines what merged (PR number and branch), which branches you just started, and anything left for the owner.
@@ -85,4 +84,10 @@ Workers send only questions and one completion notice. If the user asks how a wo
 rex capture -s <rex-session> -b <agent-block> --trim | tail -n 80
 ```
 
-To give a worker further instructions from the user, use the same `rex-prompt` command.
+To give a worker further instructions from the user, paste them into its pane:
+
+```bash
+~/.claude/bin/rex-prompt --session <rex-session> --block <agent-block> <<'EOF'
+[orchestrator] <the user's instructions>
+EOF
+```

@@ -8,34 +8,30 @@
 #   EOF
 #
 # A body whose first word is DONE or STOPPED is a completion notice: it is
-# sent with a [worker done] header instead of [worker question], and no
-# answer comes back.
+# sent as a request instead of a question, and no answer comes back.
+#
+# Messages go through `regent project message send` to the project named in
+# ORCHESTRATOR_PROJECT, so they reach whichever orchestrator session the
+# project runs now, and wait in Regent's queue while it is busy or restarting.
 set -euo pipefail
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 fi
 
-: "${ORCHESTRATOR_REX_SESSION:?not started by regent-dispatch (no ORCHESTRATOR_REX_SESSION); ask the user directly instead}"
-: "${ORCHESTRATOR_REX_BLOCK:?not started by regent-dispatch (no ORCHESTRATOR_REX_BLOCK); ask the user directly instead}"
-: "${REX_SESSION:?not running inside a Rex pane}"
-: "${REX_BLOCK:?not running inside a Rex pane}"
+: "${ORCHESTRATOR_PROJECT:?not started by regent-dispatch (no ORCHESTRATOR_PROJECT); ask the user directly instead}"
 
 question="${*:-$(cat)}"
 [[ -n "${question//[[:space:]]/}" ]] || { echo "ask-orchestrator: empty question" >&2; exit 2; }
 
 kind=question
-[[ "$question" =~ ^[[:space:]]*(DONE|STOPPED)([^[:alnum:]_]|$) ]] && kind=done
+[[ "$question" =~ ^[[:space:]]*(DONE|STOPPED)([^[:alnum:]_]|$) ]] && kind=request
 
-branch="${REGENT_BRANCH:-$(git branch --show-current 2>/dev/null || echo unknown)}"
+regent project message send "$ORCHESTRATOR_PROJECT" --kind "$kind" \
+	${REGENT_BRANCH:+--branch "$REGENT_BRANCH"} <<<"$question"
 
-"$(dirname "$0")/rex-prompt" --session "$ORCHESTRATOR_REX_SESSION" --block "$ORCHESTRATOR_REX_BLOCK" <<EOF
-[worker ${kind}] branch=${branch} session=${REX_SESSION} block=${REX_BLOCK}
-${question}
-EOF
-
-if [[ "$kind" == done ]]; then
+if [[ "$kind" == request ]]; then
 	echo "Completion notice sent to the orchestrator. No reply will come."
 else
 	echo "Question sent to the orchestrator. The answer will arrive as a new message in this session."
