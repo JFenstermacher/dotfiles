@@ -4,7 +4,7 @@
       "Bash(git push:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr checks:*)",
-      "Bash(gh pr view:*)",
+      "Bash(regent pr status:*)",
       "Bash(gh pr merge:*)",
       "Bash(~/.claude/bin/agy-review:*)",
       "Bash(/Users/jonathanfenstermacher/.claude/bin/agy-review:*)"
