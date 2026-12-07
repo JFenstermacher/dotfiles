@@ -51,7 +51,7 @@ Personal machine only. Run `orch` (`claude --agent orchestrator`, Fable 5.2) ins
 
 Workers delegate exploration and independent work to subagents. They send only questions back, using `~/.claude/bin/ask-orchestrator`, which pastes the question into the orchestrator's pane. The orchestrator relays each question to you and sends your answer back with `~/.claude/bin/rex-prompt`.
 
-After verifying and committing, a worker gets one code review with `~/.claude/bin/review`, passing the task's success criteria on stdin. The script runs five read-only [opencode](https://opencode.ai) agents in parallel (`opencode/`, linked into `~/.config/opencode/agents`), each on GPT Terra 6.1 through OpenRouter at medium reasoning and each owning one concern: control flow and edge cases, concurrency and resource lifecycle, security and trust boundaries, tests and contract alignment, and success criteria and scope. Each pass returns findings as JSON (`file`, `line`, `severity`, `claim`, `evidence`, `fix`). Claude Sonnet 5.5 (`claude -p`, read-only tools) then checks every finding against the code and marks it confirmed, rejected, or duplicate, and the script prints only the confirmed ones under a `VERDICT:` line. A pass that fails twice is skipped and noted. The whole fan-out and verification runs once per worktree: after a review is printed, the script leaves `review-done` in the worktree's git dir and refuses later runs with exit status 4, so a worker can't loop review → fix → review. Exit status 3 means every pass was rejected for OpenRouter credits or quota. The worker then skips the review and doesn't retry. OpenRouter needs `OPENROUTER_API_KEY` in the worker's environment.
+After verifying and committing, a worker gets one code review from Antigravity with `~/.claude/bin/agy-review`, passing the task's success criteria on stdin. Claude Code has no ACP client, so the script uses [acpx](https://github.com/openclaw/acpx) (`~/.acpx/config.json` registers `agy acp` as the `agy` agent, with read-only tool approval). It runs three agy passes in parallel, each with one skill from `antigravity/` that owns a group of concerns: `review-correctness` (control flow, edge cases, concurrency, resource lifecycle), `review-safety` (security and trust boundaries, contracts with callers, tests), and `review-design` (success criteria, scope, data flow, layout, slop). Each pass returns findings as JSON (`file`, `line`, `severity`, `claim`, `evidence`, `fix`). Claude Sonnet 5.5 (`claude -p`, read-only tools) then checks every finding against the code and marks it confirmed, rejected, or duplicate, and the script prints only the confirmed ones under a `VERDICT:` line. A pass that fails twice is skipped and noted. The whole review runs once per worktree: after a review is printed, the script leaves `review-done` in the worktree's git dir and refuses later runs with exit status 4, so a worker can't loop review → fix → review. Exit status 3 means every pass was rejected because agy is out of credits or quota. The worker then skips the review and doesn't retry.
 
 ## Per-Machine Overrides
 
@@ -68,6 +68,7 @@ Managed under `[dotfiles]` in `mise.toml`:
 |---|---|---|
 | `ghostty/` | `~/.config/ghostty` | symlink |
 | `rex/` | `~/.config/rex` | symlink |
+| `antigravity/` | `~/.gemini/config/skills` | symlink-each (personal only, `mise.personal.toml`) |
 | `mise/` | `~/.config/mise` | symlink-each |
 | `git/` | `~/.gitconfig`, `~/.gitignore_global` | symlink |
 | `starship/` | `~/.config/starship.toml` | symlink |
@@ -76,6 +77,6 @@ Managed under `[dotfiles]` in `mise.toml`:
 | `nvim/` | `~/.config/nvim`, `~/.config/nvim-writing` | symlink |
 | `herdr/` | `~/.config/herdr` | symlink-each |
 | `claude/` | `~/.claude/{agents,bin,commands}`, `~/.claude/settings.json` | symlink; copy for `settings.json` (personal only, `mise.personal.toml`) |
-| `opencode/` | `~/.config/opencode/agents` | symlink-each (personal only, `mise.personal.toml`) |
+| `acpx/` | `~/.acpx/config.json` | symlink (personal only, `mise.personal.toml`) |
 
 Run `mise bootstrap dotfiles apply` after editing any of these to sync them out.

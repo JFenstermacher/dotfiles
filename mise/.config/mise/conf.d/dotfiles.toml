@@ -35,3 +35,4 @@ watchexec = "latest"
 awscli = { version = "latest", symlink_bins = "true" }
 opencode = { version = "latest", allow_builds = ["@opencode/cli"] }
 claude = "latest"
+"npm:acpx" = "0.23.0"

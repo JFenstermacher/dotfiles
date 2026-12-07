@@ -56,20 +56,20 @@ EOF
 
 ## Code review
 
-After you've verified and committed the change, get one review. Pass the task's success criteria on stdin:
+After you've verified and committed the change, get one review from Antigravity (agy) over ACP. Pass the task's success criteria on stdin:
 
 ```bash
-~/.claude/bin/review <<'EOF'
+~/.claude/bin/agy-review <<'EOF'
 <the task's success criteria, as a list>
 EOF
 ```
 
-It runs five parallel review passes (control flow, concurrency, security, contracts, success criteria), and a verifier drops the findings that don't hold up against the code. It takes a few minutes.
+It runs three parallel agy review passes (correctness, security and contracts, success criteria and design), and a verifier drops the findings that don't hold up against the code. It takes a few minutes.
 
 - Run it once per task. It's a single-pass review, not a conversation. Don't re-run it to check your fixes: act on the first review, verify your fixes with tests, and move on. A second run in the same worktree refuses with exit status 4.
 - If the output starts with `VERDICT: CHANGES_REQUIRED`, fix each finding you agree with, verify again, and commit. Fix the findings under "Minor" if they're cheap. If you think a finding is wrong, skip it and say why in your final summary.
 - If the output starts with `VERDICT: UNVERIFIED`, the verifier failed. Check each finding against the code yourself, and fix only the ones that hold up.
-- If it exits with status 3, OpenRouter rejected the review because it's out of credits or quota. Stop: don't retry, and don't look for another reviewer. Finish without the review and say in your final summary that it was skipped.
+- If it exits with status 3, agy rejected the review because it's out of credits or quota. Stop: don't retry, and don't look for another reviewer. Finish without the review and say in your final summary that it was skipped.
 - If it fails for any other reason, retry once. If it fails again, finish without the review and include the error in your final summary.
 
 ## Shipping

@@ -1,6 +1,7 @@
 [dotfiles]
 "~/.claude/agents" = "claude/.claude/agents"
-"~/.config/opencode/agents" = { source = "opencode/.config/opencode/agents", mode = "symlink-each" }
+"~/.acpx/config.json" = "acpx/.acpx/config.json"
+"~/.gemini/config/skills" = { source = "antigravity/.gemini/config/skills", mode = "symlink-each" }
 "~/.claude/bin" = "claude/.claude/bin"
 "~/.claude/commands" = "claude/.claude/commands"
 "~/.claude/worker-settings.json" = "claude/.claude/worker-settings.json"
