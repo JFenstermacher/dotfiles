@@ -39,8 +39,16 @@ done
 
 die() { echo "agy-review: $*" >&2; exit 1; }
 
+# Workers run this from non-interactive shells without mise activation, so
+# fall back to mise's shims (and mise itself, which the shims exec). Appended,
+# so an activated shell's PATH still wins. acpx also finds `agy` through this
+# PATH when it starts `agy acp`.
+mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+export PATH="$PATH:$mise_data/shims:$HOME/.local/bin"
+
 for tool in acpx agy claude python3 timeout; do
-	command -v "$tool" >/dev/null || die "$tool not found on PATH"
+	command -v "$tool" >/dev/null ||
+		die "$tool not found on PATH or in mise's shims ($mise_data/shims); install it with mise"
 done
 git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
 cd "$(git rev-parse --show-toplevel)"
