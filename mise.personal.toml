@@ -2,6 +2,7 @@
 "~/.claude/agents" = "claude/.claude/agents"
 "~/.acpx/config.json" = "acpx/.acpx/config.json"
 "~/.gemini/config/skills" = { source = "antigravity/.gemini/config/skills", mode = "symlink-each" }
+"~/.gemini/config/agents" = { source = "antigravity/.gemini/config/agents", mode = "symlink-each" }
 "~/.claude/bin" = "claude/.claude/bin"
 "~/.claude/commands" = "claude/.claude/commands"
 "~/.claude/worker-settings.json" = "claude/.claude/worker-settings.json"

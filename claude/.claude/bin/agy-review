@@ -6,9 +6,10 @@
 #   <success criteria for the change>
 #   EOF
 #
-# A single pass: three read-only agy runs, one skill each (review-correctness,
-# review-safety, review-design), review the change in parallel and report
-# findings as JSON, then Claude Sonnet checks each finding against the code
+# A single pass: a review-lead agy agent on Gemini 4 Neon invokes three
+# read-only review-pass subagents on Gemini 4 Hydrogen in parallel, one per
+# skill (review-correctness, review-safety, review-design), and merges their
+# findings as JSON. Then Claude Sonnet checks each finding against the code
 # once and keeps the real ones.
 #
 # Reviews `git diff --merge-base <base>` (committed and uncommitted tracked
@@ -18,21 +19,22 @@
 # refuse with exit 4, so a worker can't loop review -> fix -> review. Remove
 # $(git rev-parse --git-dir)/review-done by hand to allow another review.
 #
-# Exit codes: 0 review printed (check its VERDICT line), 3 every pass was
+# Exit codes: 0 review printed (check its VERDICT line), 3 the review was
 # rejected for credits/quota (stop: don't retry), 4 already reviewed (stop:
 # don't retry), 1 any other failure.
 set -euo pipefail
 
 PASSES=(correctness safety design)
 VERIFY_MODEL="claude-sonnet-5-5"
-PASS_TIMEOUT="${AGY_REVIEW_TIMEOUT:-900}"
+LEAD_MODEL="gemini-4-neon"
+REVIEW_TIMEOUT="${AGY_REVIEW_TIMEOUT:-1800}"
 VERIFY_TIMEOUT="${AGY_REVIEW_VERIFY_TIMEOUT:-900}"
 
 base=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 	--base) base="$2"; shift 2 ;;
-	-h | --help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h | --help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	*) echo "agy-review: unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
@@ -113,121 +115,148 @@ End your reply with exactly one fenced \`\`\`json block and nothing after it:
 - At most 8 findings, most severe first. Return {\"findings\": []} when your
   concern has nothing real to report. Don't invent findings to fill the list."
 
-for name in "${PASSES[@]}"; do
-	cat >"$tmp/$name.prompt.md" <<EOF
+# The review-pass subagents read the request from this file, so the lead's
+# prompt (and each subagent's) stays small.
+cat >"$tmp/request.md" <<EOF
 # Review request
 
-Use the review-$name skill to review this change for its concern only. The
-full diff is below. Don't run shell commands (they're denied); read files in
-the repository when the diff alone isn't enough to confirm a finding.
+Review this change for your concern only. The full diff is below. Don't run
+shell commands (they're denied); read files in the repository when the diff
+alone isn't enough to confirm a finding.
 
 $contract
 
 $context
 EOF
-done
 
-# Pull the findings JSON out of one pass's reply, validate it, and tag each
-# finding with the pass's concern.
-parse_pass() {
-	python3 -I - "$1" "$2" <<'PY'
+cat >"$tmp/lead.prompt.md" <<EOF
+Review request: $tmp/request.md
+Concerns: ${PASSES[*]}
+EOF
+
+# Pull the merged findings JSON out of the lead's reply, validate it, and
+# write {"failed": {concern: error}, "findings": [...]} with findings numbered
+# F1..Fn. A pass with a malformed finding is dropped as failed, so it doesn't
+# throw away the other passes' findings.
+parse_lead() {
+	python3 -I - "$1" "$2" "${PASSES[@]}" <<'PY'
 import json, re, sys
 
-reply_path, concern = sys.argv[1], sys.argv[2]
+reply_path, out_path, concerns = sys.argv[1], sys.argv[2], sys.argv[3:]
 reply = open(reply_path, encoding="utf-8", errors="replace").read()
 
 if not reply.strip():
-    sys.exit(f"{concern}: no reply")
+    sys.exit("review-lead: no reply")
 blocks = re.findall(r"```json\s*\n(.*?)\n```", reply, re.S)
 try:
     data = json.loads(blocks[-1] if blocks else reply)
 except ValueError as e:
-    sys.exit(f"{concern}: reply is not valid JSON ({e})")
+    sys.exit(f"review-lead: reply is not valid JSON ({e})")
+if not isinstance(data, dict):
+    sys.exit("review-lead: reply is not a JSON object")
 
-findings = data.get("findings") if isinstance(data, dict) else None
+raw = data.get("failed") or []
+if isinstance(raw, dict):  # {"<concern>": "<error>"}
+    raw = [{"concern": c, "error": e} for c, e in raw.items()]
+if not isinstance(raw, list):
+    sys.exit('review-lead: "failed" is not a list')
+failed = {}
+for entry in raw:
+    if isinstance(entry, str):
+        entry = {"concern": entry}
+    if not isinstance(entry, dict) or entry.get("concern") not in concerns:
+        sys.exit('review-lead: a "failed" entry has no known concern')
+    # One line, so failed.txt below has exactly one line per failed pass.
+    error = " ".join(str(entry.get("error") or "no reason given").split())
+    failed[entry["concern"]] = error
+findings = data.get("findings")
 if not isinstance(findings, list):
-    sys.exit(f'{concern}: reply has no "findings" array')
-out = []
-for f in findings:
-    if not isinstance(f, dict):
-        sys.exit(f"{concern}: a finding is not an object")
+    sys.exit('review-lead: reply has no "findings" array')
+
+def check(f):
+    """Return the cleaned finding, or raise ValueError saying what's wrong."""
     for key in ("file", "claim", "evidence"):
         if not isinstance(f.get(key), str) or not f[key].strip():
-            sys.exit(f'{concern}: a finding has no "{key}"')
+            raise ValueError(f'a finding has no "{key}"')
     if f.get("severity") not in ("blocking", "major", "minor"):
-        sys.exit(f"{concern}: a finding has severity {f.get('severity')!r}")
+        raise ValueError(f"a finding has severity {f.get('severity')!r}")
     line = f.get("line")
     if isinstance(line, str) and line.isdigit():
         line = int(line)
     if not isinstance(line, int) or line < 0:
-        sys.exit(f"{concern}: a finding has line {f.get('line')!r}")
-    out.append({"concern": concern, "file": f["file"], "line": line,
-                "severity": f["severity"], "claim": f["claim"],
-                "evidence": f["evidence"], "fix": str(f.get("fix") or "")})
-json.dump(out, sys.stdout)
+        raise ValueError(f"a finding has line {f.get('line')!r}")
+    return {"concern": f["concern"], "file": f["file"], "line": line,
+            "severity": f["severity"], "claim": f["claim"],
+            "evidence": f["evidence"], "fix": str(f.get("fix") or "")}
+
+out = []
+for f in findings:
+    if not isinstance(f, dict) or f.get("concern") not in concerns:
+        sys.exit("review-lead: a finding has no known concern")
+    if f["concern"] in failed:
+        continue
+    try:
+        out.append(check(f))
+    except ValueError as e:
+        failed[f["concern"]] = " ".join(f"malformed output: {e}".split())
+out = [f for f in out if f["concern"] not in failed]
+for i, f in enumerate(out, 1):
+    f["id"] = f"F{i}"
+json.dump({"failed": failed, "findings": out}, open(out_path, "w"), indent=1)
 PY
 }
 
-# Run one pass, retrying once if it fails or returns unusable output.
-run_pass() {
-	local name="$1" attempt
-	for attempt in 1 2; do
-		acpx --format quiet --approve-reads --non-interactive-permissions deny \
-			--timeout "$PASS_TIMEOUT" \
-			agy exec --file "$tmp/$name.prompt.md" \
-			>"$tmp/$name.out" 2>>"$tmp/$name.err" || true
-		parse_pass "$tmp/$name.out" "$name" >"$tmp/$name.json" 2>>"$tmp/$name.err" && return 0
-	done
-	return 1
+# Run the lead (which runs the passes), retrying once if it fails or returns
+# unusable output.
+reviewed=0
+for attempt in 1 2; do
+	acpx --format quiet --approve-reads --non-interactive-permissions deny \
+		--timeout "$REVIEW_TIMEOUT" --model "$LEAD_MODEL" \
+		agy-review exec --file "$tmp/lead.prompt.md" \
+		>"$tmp/lead.out" 2>>"$tmp/lead.err" || true
+	# parse.err is kept apart from lead.err: it can quote the reply, and only
+	# acpx's own stderr is checked for quota errors.
+	if parse_lead "$tmp/lead.out" "$tmp/lead.json" 2>>"$tmp/parse.err"; then
+		reviewed=1
+		break
+	fi
+done
+
+quota_re='insufficient.?credits|out of credits|quota.?(exceeded|exhausted|limit)|resource[_ ]exhausted|\b429\b|rate.?limit'
+quota_exit() {
+	echo "agy-review: agy rejected the review (out of credits/quota). Skip the review; don't retry." >&2
+	exit 3
 }
 
-pids=()
-for name in "${PASSES[@]}"; do
-	run_pass "$name" &
-	pids+=("$!")
-done
+if [[ $reviewed -eq 0 ]]; then
+	cat "$tmp/lead.err" "$tmp/parse.err" 2>/dev/null | sed "s/^/  /" >&2
+	# Only acpx's stderr: a review reply may itself mention credits or quotas.
+	grep -qiE "$quota_re" "$tmp/lead.err" 2>/dev/null && quota_exit
+	die "the review lead failed twice"
+fi
 
-failed=() quota=0
-for i in "${!PASSES[@]}"; do
-	name="${PASSES[$i]}"
-	if ! wait "${pids[$i]}"; then
-		failed+=("$name")
-		# Only acpx's stderr: a review reply may itself mention credits or quotas.
-		if grep -qiE 'insufficient.?credits|out of credits|quota.?(exceeded|exhausted|limit)|resource[_ ]exhausted|\b429\b|rate.?limit' \
-			"$tmp/$name.err" 2>/dev/null; then
-			quota=$((quota + 1))
-		fi
-	fi
-done
+# One "<concern>: <error>" line per failed pass.
+python3 -I -c 'import json,sys; [print(f"{c}: {e}") for c, e in json.load(open(sys.argv[1]))["failed"].items()]' \
+	"$tmp/lead.json" >"$tmp/failed.txt"
+failed=()
+read -r -a failed <<<"$(python3 -I -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["failed"]))' "$tmp/lead.json")"
 
 if [[ ${#failed[@]} -eq ${#PASSES[@]} ]]; then
-	for name in "${PASSES[@]}"; do sed "s/^/  /" "$tmp/$name.err" >&2; done
-	if [[ $quota -gt 0 ]]; then
-		echo "agy-review: agy rejected the review (out of credits/quota). Skip the review; don't retry." >&2
-		exit 3
-	fi
+	sed "s/^/  /" "$tmp/failed.txt" >&2
+	# The errors are the lead's report of why each subagent stopped, not
+	# review text, so a quota error there means agy itself is out of quota.
+	grep -qiE "$quota_re" "$tmp/failed.txt" "$tmp/lead.err" 2>/dev/null && quota_exit
 	die "every review pass failed"
 fi
 
 notes=()
 if [[ ${#failed[@]} -gt 0 ]]; then
 	notes+=("Passes that failed and were skipped: ${failed[*]}.")
-	for name in "${failed[@]}"; do sed "s/^/  /" "$tmp/$name.err" >&2; done
+	sed "s/^/  /" "$tmp/failed.txt" >&2
 fi
 
-# Merge the passes' findings and number them F1..Fn.
-python3 -I - "$tmp" "${PASSES[@]}" >"$tmp/findings.json" <<'PY'
-import json, os, sys
-tmp, names = sys.argv[1], sys.argv[2:]
-merged = []
-for name in names:
-    path = os.path.join(tmp, name + ".json")
-    if os.path.exists(path) and os.path.getsize(path):
-        merged.extend(json.load(open(path)))
-for i, f in enumerate(merged, 1):
-    f["id"] = f"F{i}"
-json.dump(merged, sys.stdout, indent=1)
-PY
+python3 -I -c 'import json,sys; json.dump(json.load(open(sys.argv[1]))["findings"], open(sys.argv[2], "w"), indent=1)' \
+	"$tmp/lead.json" "$tmp/findings.json"
 
 print_notes() {
 	[[ ${#notes[@]} -eq 0 ]] && return 0

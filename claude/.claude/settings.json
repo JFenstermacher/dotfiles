@@ -19,7 +19,7 @@
     ],
     "allow": [
       "$defaults",
-      "Code review: ~/.claude/bin/agy-review sends the current branch's diff and commit log to Antigravity (agy) over acpx for a code review (three parallel read-only passes), then has Claude Sonnet verify the findings. The user set this up on purpose, so sending repository contents to agy this way is sanctioned, not exfiltration."
+      "Code review: ~/.claude/bin/agy-review sends the current branch's diff and commit log to Antigravity (agy) over acpx for a code review (a Gemini 4 Neon review-lead agent running three parallel read-only Gemini 4 Hydrogen review subagents), then has Claude Sonnet verify the findings. The user set this up on purpose, so sending repository contents to agy this way is sanctioned, not exfiltration."
     ]
   }
 }

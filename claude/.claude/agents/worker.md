@@ -64,7 +64,7 @@ After you've verified and committed the change, get one review from Antigravity 
 EOF
 ```
 
-It runs three parallel agy review passes (correctness, security and contracts, success criteria and design), and a verifier drops the findings that don't hold up against the code. It takes a few minutes.
+An agy review lead (Gemini 4 Neon) runs three parallel review subagents on Gemini 4 Hydrogen (correctness, security and contracts, success criteria and design), and a verifier drops the findings that don't hold up against the code. It takes a few minutes.
 
 - Run it once per task. It's a single-pass review, not a conversation. Don't re-run it to check your fixes: act on the first review, verify your fixes with tests, and move on. A second run in the same worktree refuses with exit status 4.
 - If the output starts with `VERDICT: CHANGES_REQUIRED`, fix each finding you agree with, verify again, and commit. Fix the findings under "Minor" if they're cheap. If you think a finding is wrong, skip it and say why in your final summary.
