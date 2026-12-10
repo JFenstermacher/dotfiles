@@ -18,3 +18,7 @@
 "~/.config/herdr/plugins.json" = { source = "herdr/.config/plugins.json", mode = "template" }
 "~/.config/herdr/plugins/dotfiles/herdr-plugin/herdr-plugin.toml" = "herdr/.config/plugins/dotfiles/herdr-plugin/herdr-plugin.toml"
 "~/.local/share/mise/plugins/mimiskelda" = { source = "mise/.local/share/plugins/mimiskelda", mode = "symlink" }
+
+[tools]
+opencode = "2.5.1"
+watchexec = "2.8.0"
