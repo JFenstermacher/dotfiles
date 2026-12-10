@@ -1,0 +1,3 @@
+# Treat a dotted conf.d suffix as an environment selector, so
+# conf.d/dotfiles.personal.toml loads only when MISE_ENV=personal.
+env_conf_d = true
