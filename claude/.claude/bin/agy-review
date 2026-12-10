@@ -230,8 +230,15 @@ quota_exit() {
 
 if [[ $reviewed -eq 0 ]]; then
 	cat "$tmp/lead.err" "$tmp/parse.err" 2>/dev/null | sed "s/^/  /" >&2
-	# Only acpx's stderr: a review reply may itself mention credits or quotas.
+	# acpx's stderr, or a reply with no JSON block at all: agy hands a quota
+	# error back as the reply text. A real review reply may itself mention
+	# credits or quotas, but it ends with a JSON block.
 	grep -qiE "$quota_re" "$tmp/lead.err" 2>/dev/null && quota_exit
+	if ! grep -q '```json' "$tmp/lead.out" 2>/dev/null &&
+		grep -qE 'RESOURCE_EXHAUSTED|ResourceExhausted|HTTP 429|[Qq]uota reached|[Oo]ut of credits' "$tmp/lead.out" 2>/dev/null; then
+		sed "s/^/  /" "$tmp/lead.out" >&2
+		quota_exit
+	fi
 	die "the review lead failed twice"
 fi
 

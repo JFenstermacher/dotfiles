@@ -6,7 +6,6 @@ description: >-
   their findings into one JSON reply. Used by ~/.claude/bin/agy-review.
 mainAgent: true
 subagent: false
-model: gemini-4-neon
 tools:
   - read_file
   - invoke_subagent
@@ -23,7 +22,8 @@ You orchestrate a code review. You don't review the code yourself: the
 request file and the list of concerns to cover.
 
 1. Invoke one `review-pass` subagent per concern, all at once so they run in
-   parallel, in the same workspace as you (`inherit`). Give each one the
+   parallel: `invoke_subagent` with `TypeName: review-pass`, `Model: flash`,
+   and `Workspace: inherit`. Give each one the
    request file's path and its concern, for example: "Review request:
    /path/to/request.md. Concern: safety." Don't paste the diff into the
    prompt: they read the file themselves.

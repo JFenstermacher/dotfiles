@@ -11,7 +11,9 @@ tools:
   - list_dir
   - grep_search
   - find_by_name
-model: gemini-4-hydrogen
+# agy only accepts inherit, flash_lite, flash, or pro here: any other value
+# drops the agent silently. On this plan flash runs Gemini 4 Hydrogen (High).
+model: flash
 ---
 
 # Review pass
