@@ -1,0 +1,6 @@
+# Global tools and bootstrap packages for personal machines only.
+# mise.personal.toml links this into ~/.config/mise/conf.d, so it exists (and
+# loads) only on machines that apply the dotfiles with MISE_ENV=personal.
+
+[bootstrap.packages]
+"brew-cask:tailscale-app" = "latest"

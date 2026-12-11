@@ -58,7 +58,7 @@ After verifying and committing, a worker gets one code review from Antigravity w
 Shared dotfiles live in the repo and apply to every machine. Where a machine needs to diverge, add a machine-local file that the shared config picks up conditionally:
 
 - **git identity:** `git/.gitconfig` includes `~/.gitconfig.work`. Create that file only on the work machine (git silently skips a missing `[include]` path, so the file's presence is the switch). `.gitconfig.work` is gitignored, so it never gets committed.
-- **Environment-split configs:** `mise.<env>.toml` files are committed (e.g. `mise.personal.toml`) and loaded when `MISE_ENV=<env>` is set on that machine. Use these for per-machine divergence beyond git. The same goes for global tools and bootstrap packages: `mise/.config/mise/miserc.toml` sets `env_conf_d = true`, so `conf.d/dotfiles.<env>.toml` (e.g. `dotfiles.personal.toml`, which installs Tailscale) loads only under that `MISE_ENV`, while `conf.d/dotfiles.toml` loads everywhere.
+- **Environment-split configs:** `mise.<env>.toml` files are committed (e.g. `mise.personal.toml`) and loaded when `MISE_ENV=<env>` is set on that machine. Use these for per-machine divergence beyond git. Personal-only global tools and bootstrap packages (such as Tailscale) live in `mise/dotfiles.personal.toml`, which `mise.personal.toml` links to `~/.config/mise/conf.d/dotfiles-personal.toml`: on other machines the link is never made, so mise never loads it. Keep it outside `mise/.config/mise`, whose `symlink-each` mapping would link it everywhere.
 
 ## Dotfile Modules
 

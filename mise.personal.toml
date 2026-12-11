@@ -1,6 +1,7 @@
 [dotfiles]
 "~/.claude/agents" = "claude/.claude/agents"
 "~/.acpx/config.json" = "acpx/.acpx/config.json"
+"~/.config/mise/conf.d/dotfiles-personal.toml" = "mise/dotfiles.personal.toml"
 "~/.gemini/config/skills" = { source = "antigravity/.gemini/config/skills", mode = "symlink-each" }
 "~/.gemini/config/agents" = { source = "antigravity/.gemini/config/agents", mode = "symlink-each" }
 "~/.claude/bin" = "claude/.claude/bin"

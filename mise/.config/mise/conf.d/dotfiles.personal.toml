@@ -1,4 +1,0 @@
-# Loaded only when MISE_ENV=personal (env_conf_d in ../miserc.toml).
-
-[bootstrap.packages]
-"brew-cask:tailscale-app" = "latest"
