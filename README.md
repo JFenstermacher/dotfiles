@@ -21,14 +21,18 @@ To set up a new machine, clone this repository and run the bootstrap script:
 ```bash
 git clone https://github.com/JFenstermacher/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
-./bootstrap
+./bootstrap [profile]    # e.g. personal, server; omit it to fuzzy-pick one
 ```
+
+The profile picks which `mise.<env>.toml` files load on this node (see [Node Profiles](#node-profiles)). Bootstrap saves it to `~/.config/mise/miserc.local.toml`, so later runs (`./bootstrap`, `mise install`, `mise dot apply`) reuse it without an argument or `MISE_ENV`.
 
 ### What the Bootstrap Script Does:
 
-1.  **Installs Mise:** The primary tool manager.
-2.  **Installs Dependencies:** Uses `mise install` to fetch all required CLI tools.
-3.  **Applies Dotfiles:** Uses `mise bootstrap dotfiles apply` to symlink the entries declared under `[dotfiles]` in `mise.toml` into `$HOME`.
+1.  **Fetches gum:** Downloads [gum](https://github.com/charmbracelet/gum) (checksum-pinned, cached in `~/.cache/dotfiles-bootstrap`) for the picker and log output, unless one is already on `PATH`. Without it, output is plain and a profile argument is required.
+2.  **Installs Mise:** The primary tool manager.
+3.  **Saves the node profile:** Uses the argument, or a fuzzy picker of the profiles in the repo when run interactively (the saved profile is listed first), or the saved profile when not interactive. Writes `~/.config/mise/miserc.local.toml` and links `mise/miserc.toml` to `~/.config/mise/miserc.toml`.
+4.  **Installs Dependencies:** Uses `mise install` to fetch all required CLI tools.
+5.  **Applies Dotfiles:** Uses `mise bootstrap dotfiles apply` to symlink the entries declared under `[dotfiles]` in `mise.toml` into `$HOME`.
 
 ## Rex Copy Mode
 
@@ -57,7 +61,18 @@ After verifying and committing, a worker gets one code review from Antigravity w
 Shared dotfiles live in the repo and apply to every machine. Where a machine needs to diverge, add a machine-local file that the shared config picks up conditionally:
 
 - **git identity:** `git/.gitconfig` includes `~/.gitconfig.work`. Create that file only on the work machine (git silently skips a missing `[include]` path, so the file's presence is the switch). `.gitconfig.work` is gitignored, so it never gets committed.
-- **Environment-split configs:** `mise.<env>.toml` files are committed (e.g. `mise.personal.toml`) and loaded when `MISE_ENV=<env>` is set on that machine. Use these for per-machine divergence beyond git. Personal-only global tools and bootstrap packages (such as Tailscale) live in `mise/dotfiles.personal.toml`, which `mise.personal.toml` links to `~/.config/mise/conf.d/dotfiles-personal.toml`: on other machines the link is never made, so mise never loads it. Keep it outside `mise/.config/mise`, whose `symlink-each` mapping would link it everywhere.
+- **Environment-split configs:** see [Node Profiles](#node-profiles).
+
+## Node Profiles
+
+Each node has one profile, saved in `~/.config/mise/miserc.local.toml` (`env = ["<profile>"]`, written by `./bootstrap <profile>`). mise reads it before any config file, so it decides which `mise.<env>.toml` files load on top of `mise.toml`:
+
+- **A role** is a committed `mise.<role>.toml`, and is a profile by the same name. `mise.personal.toml` is for the personal Mac. `mise.server.toml` is for server nodes: it links only the claude config, with no Tailscale and no agy.
+- **A combined profile** is an `[env_sets]` entry in `mise/miserc.toml`, such as `gpu-server = ["server", "gpu"]`, which loads `mise.server.toml` and then `mise.gpu.toml`. Bootstrap links this file to `~/.config/mise/miserc.toml` itself rather than through `[dotfiles]`, because mise must read it before any config.
+- **Role-only tools** go in a conf.d fragment that only that role links. `mise/dotfiles.personal.toml` (personal tools and bootstrap packages such as Tailscale) is linked by `mise.personal.toml` to `~/.config/mise/conf.d/dotfiles-personal.toml`; on other nodes the link is never made, so mise never loads it. Keep such fragments outside `mise/.config/mise`, whose `symlink-each` mapping links everything in it to every node. (`[dotfiles]` can't go in an `include`d file, which is why roles link fragments instead.)
+- **OS and architecture:** mise picks the right binary for each platform by itself. To skip a tool on some platforms, add `os` to its entry: `os = ["macos"]`, `os = ["linux/arm64", "macos/arm64"]`.
+
+Run `mise config ls` to see which files a node loads.
 
 ## Dotfile Modules
 
@@ -72,7 +87,7 @@ Managed under `[dotfiles]` in `mise.toml`:
 | `starship/` | `~/.config/starship.toml` | symlink |
 | `zsh/` | `~/.config/zsh`, `~/.zshenv` | symlink |
 | `nvim/` | `~/.config/nvim`, `~/.config/nvim-writing` | symlink |
-| `claude/` | `~/.claude/{agents,bin,commands}`, `~/.claude/settings.json` | symlink; copy for `settings.json` (personal only, `mise.personal.toml`) |
+| `claude/` | `~/.claude/{agents,bin,commands}`, `~/.claude/settings.json` | symlink; copy for `settings.json` (`mise.personal.toml` and `mise.server.toml`) |
 | `acpx/` | `~/.acpx/config.json` | symlink (personal only, `mise.personal.toml`) |
 
 Run `mise bootstrap dotfiles apply` after editing any of these to sync them out.

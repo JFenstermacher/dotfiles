@@ -21,33 +21,171 @@ resolve_script_dir() {
 
 SCRIPT_DIR=$(resolve_script_dir)
 
-# Logging utilities
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
+# Charm's gum (https://github.com/charmbracelet/gum) draws the profile picker
+# and the log lines. It's needed before mise exists, so bootstrap fetches the
+# release binary itself (checksum-pinned) and caches it; a gum already on PATH
+# is used as is. If neither works, logging falls back to plain text and a
+# profile must be given as an argument.
+GUM_VERSION="2.0.2"
+GUM_BIN=""
 
-log_info() {
-  echo -e "[${GREEN}INFO${NC}] $1"
+gum_sha256() {
+  case "$1" in
+  Darwin_arm64) echo 4777a69b1170b8db23c95d5889fb32186cfda1a3ac950d339aa17e3513633890 ;;
+  Darwin_x86_64) echo 5374966c7c7199ea879fcaa525ddc6d447a098d3d35496e430a9a1ef38d30485 ;;
+  Linux_arm64) echo 8ebf8b54ec1e8c81f2bb58b59ff9b70998186a4d11375f0cf357b80e0ccfa1d5 ;;
+  Linux_x86_64) echo d842e06d93dbed90af48cb8dd10698db6f22e331fc40346bb37bbc753109edc2 ;;
+  *) return 1 ;;
+  esac
 }
 
-log_warn() {
-  echo -e "[${YELLOW}WARN${NC}] $1"
+# Prints the path of a usable gum binary, downloading it if needed.
+find_gum() {
+  # type -P: skip the gum() wrapper below. Check it runs: a mise shim for an
+  # unconfigured tool is on PATH but fails.
+  local system_gum
+  if system_gum=$(type -P gum) && "$system_gum" --version &>/dev/null; then
+    echo "$system_gum"
+    return
+  fi
+
+  local arch platform want got tmp
+  local cached="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles-bootstrap/gum-$GUM_VERSION/gum"
+  if [[ -x "$cached" ]]; then
+    echo "$cached"
+    return
+  fi
+
+  arch=$(uname -m)
+  [[ "$arch" == aarch64 ]] && arch=arm64
+  platform="$(uname -s)_$arch"
+  want=$(gum_sha256 "$platform") || return 1
+
+  tmp=$(mktemp -d) || return 1
+  # shellcheck disable=SC2064 # expand $tmp now, while it's in scope
+  trap "rm -rf '$tmp'" RETURN
+  curl -fsSL -o "$tmp/gum.tar.gz" \
+    "https://github.com/charmbracelet/gum/releases/download/v$GUM_VERSION/gum_${GUM_VERSION}_$platform.tar.gz" || return 1
+  if command -v sha256sum &>/dev/null; then
+    got=$(sha256sum "$tmp/gum.tar.gz")
+  else
+    got=$(shasum -a 256 "$tmp/gum.tar.gz")
+  fi
+  [[ "${got%% *}" == "$want" ]] || return 1
+  tar -xzf "$tmp/gum.tar.gz" -C "$tmp" "gum_${GUM_VERSION}_$platform/gum" || return 1
+  mkdir -p "${cached%/gum}" && mv "$tmp/gum_${GUM_VERSION}_$platform/gum" "$cached" || return 1
+  echo "$cached"
 }
 
-log_error() {
-  echo -e "[${RED}ERROR${NC}] $1"
+gum() {
+  "$GUM_BIN" "$@"
+}
+
+log() {
+  local level="$1"
+  shift
+  if [[ -n "$GUM_BIN" ]]; then
+    gum log --structured --level "$level" "$@"
+  else
+    local line
+    line="[$(tr '[:lower:]' '[:upper:]' <<<"$level")] $1"
+    shift
+    while (($# >= 2)); do
+      line+=" $1=$2"
+      shift 2
+    done
+    echo "$line" >&2
+  fi
+}
+
+if ! GUM_BIN=$(find_gum); then
+  GUM_BIN=""
+  log warn "Could not get gum; using plain output, and a profile must be given as an argument"
+fi
+
+usage() {
+  echo "usage: $0 [profile]" >&2
+  echo "  profile: a role with a mise.<role>.toml (e.g. personal, server)," >&2
+  echo "           or a profile defined under [env_sets] in mise/miserc.toml." >&2
+  echo "  Without one, pick it from a list (interactive) or reuse the saved one." >&2
 }
 
 # Installs Mise if not installed
 if ! command -v mise &>/dev/null; then
-  log_info "Installing Mise..."
+  log info "Installing Mise..."
 
   curl https://mise.run | sh
   export PATH="$HOME/.local/bin:$PATH"
 else
-  log_info "Mise is already installed"
+  log info "Mise is already installed"
 fi
+
+# Select this node's profile. mise reads it from miserc.local.toml before any
+# config file, so every later mise command (here and day to day) loads the
+# right mise.<env>.toml files without MISE_ENV being set.
+MISE_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/mise"
+MISERC_LOCAL="$MISE_CONFIG_HOME/miserc.local.toml"
+
+# Profiles: every committed mise.<role>.toml, plus each [env_sets] entry.
+list_profiles() {
+  local f name
+  for f in "$SCRIPT_DIR"/mise.*.toml; do
+    name="${f##*/mise.}"
+    name="${name%.toml}"
+    [[ "$name" == local || "$name" == *.local ]] || echo "$name"
+  done
+  awk '/^\[/ { in_sets = ($0 == "[env_sets]") }
+       in_sets && /^[A-Za-z0-9_"-]+[[:space:]]*=/ { key = $1; gsub(/["=]/, "", key); print key }' \
+    "$SCRIPT_DIR/mise/miserc.toml"
+}
+
+saved_profile=""
+[[ -f "$MISERC_LOCAL" ]] && saved_profile=$(sed -n 's/^env = \["\(.*\)"\]$/\1/p' "$MISERC_LOCAL")
+profiles=$(list_profiles | sort -u)
+if [[ -n "$saved_profile" ]] && ! grep -qFx "$saved_profile" <<<"$profiles"; then
+  log warn "Ignoring saved profile that no longer exists" profile "$saved_profile"
+  saved_profile=""
+fi
+
+interactive=false
+[[ -n "$GUM_BIN" && -t 0 && -t 2 ]] && interactive=true
+
+# Fuzzy-pick a profile, with the saved one listed first. $1 prefills the filter.
+pick_profile() {
+  local header="Profile for $HOSTNAME"
+  [[ -n "$saved_profile" ]] && header+=" (saved: $saved_profile)"
+  { [[ -n "$saved_profile" ]] && echo "$saved_profile"; grep -vFx "$saved_profile" <<<"$profiles"; } |
+    gum filter --header "$header" --placeholder "Pick a profile..." --value "${1:-}" --strict
+}
+
+profile="${1:-}"
+if [[ -n "$profile" ]] && ! grep -qFx "$profile" <<<"$profiles"; then
+  log error "Unknown profile: $profile"
+  $interactive || { usage; exit 1; }
+  profile=$(pick_profile "$profile") || exit 1
+elif [[ -z "$profile" ]]; then
+  if $interactive; then
+    profile=$(pick_profile) || exit 1
+  elif [[ -n "$saved_profile" ]]; then
+    profile="$saved_profile"
+  else
+    log error "No profile given and none saved in $MISERC_LOCAL"
+    usage
+    exit 1
+  fi
+fi
+
+mkdir -p "$MISE_CONFIG_HOME"
+if [[ "$profile" != "$saved_profile" ]]; then
+  printf 'env = ["%s"]\n' "$profile" >"$MISERC_LOCAL"
+  log info "Saved profile" profile "$profile" file "$MISERC_LOCAL"
+else
+  log info "Using profile" profile "$profile"
+fi
+
+# The profile names must exist before mise first reads config, so link them
+# now. (Not a [dotfiles] entry: mise would parse it as untrusted config.)
+ln -sfn "$SCRIPT_DIR/mise/miserc.toml" "$MISE_CONFIG_HOME/miserc.toml"
 
 # Trust dotfiles configuration files
 mise --cd "$SCRIPT_DIR" trust --yes
@@ -56,7 +194,7 @@ mise --cd "$SCRIPT_DIR" trust --yes
 mise --cd "$SCRIPT_DIR" install
 
 # Apply dotfiles from the [dotfiles] section of mise.toml
-log_info "Applying dotfiles"
+log info "Applying dotfiles"
 mise --cd "$SCRIPT_DIR" bootstrap dotfiles apply --yes
 
 # Private @mimiskelda npm packages come from GitHub Packages; ~/.npmrc reads
@@ -64,14 +202,14 @@ mise --cd "$SCRIPT_DIR" bootstrap dotfiles apply --yes
 if token=$(mise --cd "$SCRIPT_DIR" exec -- gh auth token 2>/dev/null); then
   export GITHUB_PACKAGES_TOKEN="$token"
 else
-  log_warn "gh is not signed in; private @mimiskelda npm packages will fail to install (run 'gh auth login', then 'GITHUB_PACKAGES_TOKEN=$(gh auth token) mise install')"
+  log warn "gh is not signed in; private @mimiskelda npm packages will fail to install (run 'gh auth login', then 'GITHUB_PACKAGES_TOKEN=$(gh auth token) mise install')"
 fi
 
 # Global mise tools now installed
-log_info "Installing all tools"
+log info "Installing all tools"
 mise --cd "$SCRIPT_DIR" install
 
 # Generate Regent's Rex Lua client (gitignored) into ~/.config/rex. Regent's
 # mise postinstall hook regenerates it whenever the pinned version changes.
-log_info "Installing Regent's Rex client"
+log info "Installing Regent's Rex client"
 mise --cd "$SCRIPT_DIR" exec -- regent rex-plugin install

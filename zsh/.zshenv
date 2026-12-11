@@ -5,7 +5,7 @@ export XDG_CACHE_HOME="$HOME/.cache"
 # macOS has no XDG_RUNTIME_DIR; without it Neovim falls back to the long
 # $TMPDIR/nvim.<user>/... path, which overflows the 104-char unix socket
 # limit and breaks fzf-lua's serverstart(). Keep this short.
-export XDG_RUNTIME_DIR="$HOME/.local/run"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$HOME/.local/run}"
 
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 # Child shells inherit ZDOTDIR and so read $ZDOTDIR/.zshenv instead of this

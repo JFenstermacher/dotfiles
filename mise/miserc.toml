@@ -1,0 +1,12 @@
+# Node profiles. mise reads this before any config file, so a profile decides
+# which mise.<env>.toml files load. Each node names its profile in
+# ~/.config/mise/miserc.local.toml (written by ./bootstrap <profile>).
+#
+# A role with its own mise.<role>.toml (personal, server) is already a profile by
+# that name. Add an entry here only to combine roles into one profile, e.g.:
+#
+#   gpu-server = ["server", "gpu"]   # loads mise.server.toml, then mise.gpu.toml
+#
+# Kept outside mise/.config/mise and out of [dotfiles]: bootstrap links it,
+# because mise must read it before it reads any config.
+[env_sets]
