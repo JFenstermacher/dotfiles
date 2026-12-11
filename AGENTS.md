@@ -11,10 +11,7 @@ Each directory holds configuration for one tool:
 ```
 zsh/          Shell config
 nvim/         Neovim
-ghostty/      Terminal emulator
 starship/     Status line
-television/   Interactive tools
-herdr/        Interactive tools
 mise/         mise config + plugin
 git/          .gitconfig, .gitignore_global
 npm/          .npmrc (GitHub Packages registry for @mimiskelda; token from $GITHUB_PACKAGES_TOKEN)

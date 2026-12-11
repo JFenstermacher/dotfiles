@@ -10,9 +10,8 @@ This repository uses [mise](https://mise.jdx.dev/) to manage runtimes and CLI to
 
 - **Shell:** `zsh` with custom functions and aliases.
 - **Editor:** `Neovim` (LazyVim based).
-- **Terminal Emulators:** `Ghostty`, `Rex`.
+- **Terminal Emulators:** `Rex`.
 - **Status Line:** `starship`.
-- **Interactive tools:** `television`, `herdr`.
 - **Tool Management:** `mise` for managing runtimes and CLI tools.
 
 ## Getting Started
@@ -66,16 +65,13 @@ Managed under `[dotfiles]` in `mise.toml`:
 
 | Source | Target | Mode |
 |---|---|---|
-| `ghostty/` | `~/.config/ghostty` | symlink |
 | `rex/` | `~/.config/rex` | symlink |
 | `antigravity/` | `~/.gemini/config/{skills,agents}` | symlink-each (personal only, `mise.personal.toml`) |
 | `mise/` | `~/.config/mise` | symlink-each |
 | `git/` | `~/.gitconfig`, `~/.gitignore_global` | symlink |
 | `starship/` | `~/.config/starship.toml` | symlink |
-| `television/` | `~/.config/television` | symlink-each |
 | `zsh/` | `~/.config/zsh`, `~/.zshenv` | symlink |
 | `nvim/` | `~/.config/nvim`, `~/.config/nvim-writing` | symlink |
-| `herdr/` | `~/.config/herdr` | symlink-each |
 | `claude/` | `~/.claude/{agents,bin,commands}`, `~/.claude/settings.json` | symlink; copy for `settings.json` (personal only, `mise.personal.toml`) |
 | `acpx/` | `~/.acpx/config.json` | symlink (personal only, `mise.personal.toml`) |
 
