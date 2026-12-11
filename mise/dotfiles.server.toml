@@ -1,0 +1,103 @@
+# Global tools and bootstrap config for server nodes only. mise.server.toml
+# links this into ~/.config/mise/conf.d, so it exists (and loads) only on
+# machines that use the server profile.
+
+[vars]
+k3s_version = "1.37.3+k3s1"
+
+[tools]
+k3s = { version = "{{ vars.k3s_version }}", os = ["linux"] }
+
+# ---------------------------------------------------------------------------
+# k3s in rootless mode (experimental): a systemd user service running mise's
+# k3s, with no root daemon. See
+# https://docs.k3s.io/advanced#running-rootless-servers-experimental
+#
+# - kubeconfig: ~/.kube/k3s.yaml
+# - Ports below 1024 are published on the host +10000 (80 -> 10080).
+# - Single node only.
+# - Needs lingering (`sudo loginctl enable-linger $USER`), which mise doesn't
+#   manage, so the service runs without a login session.
+# - To upgrade, bump k3s_version and run `mise bootstrap --only packages,files,services`.
+# ---------------------------------------------------------------------------
+
+# newuidmap/newgidmap, the user-mode network stack, and the FUSE snapshotter.
+[bootstrap.packages]
+"apt:uidmap" = "latest"
+"apt:slirp4netns" = "latest"
+"apt:fuse-overlayfs" = "latest"
+
+# Delegate every cgroup controller to user services, so the rootless kubelet can
+# set CPU, IO and cpuset limits. Takes effect once the user manager restarts
+# (log out of every session, or reboot).
+[bootstrap.directories."/etc/systemd/system/user@.service.d"]
+owner = "root"
+group = "root"
+mode = "0755"
+os = "linux"
+
+[bootstrap.files."/etc/systemd/system/user@.service.d/delegate.conf"]
+owner = "root"
+group = "root"
+mode = "0644"
+os = "linux"
+content = """
+[Service]
+Delegate=cpu cpuset io memory pids
+"""
+
+# Ubuntu (kernel.apparmor_restrict_unprivileged_userns=1) only lets profiled
+# binaries create user namespaces. Allow mise's k3s, any version, as Ubuntu's
+# own rootlesskit profile does.
+[bootstrap.files."/etc/apparmor.d/mise-k3s"]
+owner = "root"
+group = "root"
+mode = "0644"
+os = "linux"
+notify = ["apparmor"]
+content = """
+# Lets mise-installed k3s create user namespaces for rootless mode.
+abi <abi/5.0>,
+include <tunables/global>
+
+profile mise-k3s /home/*/.local/share/mise/installs/k3s/*/k3s flags=(unconfined) {
+  userns,
+  @{exec_path} mr,
+
+  include if exists <local/mise-k3s>
+}
+"""
+
+[bootstrap.services.apparmor]
+state = "running"
+on_change = "reload"
+
+[bootstrap.services.k3s-rootless]
+scope = "user"
+description = "k3s (rootless)"
+# The versioned path, not the shim: bumping k3s_version changes this command,
+# so mise restarts the service on the new binary.
+command = "%h/.local/share/mise/installs/k3s/{{ vars.k3s_version }}/k3s server --rootless --snapshotter=fuse-overlayfs"
+environment = { PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" }
+restart = "always"
+requires_tools = true
+
+# The rest of k3s's own k3s-rootless.service, which mise's service keys don't
+# cover. Delegate=yes is required: without it the rootless kubelet can't manage
+# cgroups. After editing, run `systemctl --user daemon-reload` and restart.
+[bootstrap.directories."~/.config/systemd/user/dev.mise.k3s-rootless.service.d"]
+os = "linux"
+
+[bootstrap.files."~/.config/systemd/user/dev.mise.k3s-rootless.service.d/k3s.conf"]
+os = "linux"
+content = """
+[Service]
+Delegate=yes
+KillMode=mixed
+TimeoutSec=0
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+ExecReload=/bin/kill -s HUP $MAINPID
+"""

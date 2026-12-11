@@ -209,6 +209,11 @@ fi
 log info "Installing all tools"
 mise --cd "$SCRIPT_DIR" install
 
+# System packages, files under /etc, and system services the profile's config
+# declares in [bootstrap.*] (e.g. k3s on servers). Uses sudo when needed.
+log info "Applying system packages and services"
+mise --cd "$SCRIPT_DIR" bootstrap --only packages,files,services --yes
+
 # Generate Regent's Rex Lua client (gitignored) into ~/.config/rex. Regent's
 # mise postinstall hook regenerates it whenever the pinned version changes.
 log info "Installing Regent's Rex client"

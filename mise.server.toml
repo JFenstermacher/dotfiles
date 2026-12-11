@@ -4,3 +4,4 @@
 "~/.claude/commands" = "claude/.claude/commands"
 "~/.claude/worker-settings.json" = "claude/.claude/worker-settings.json"
 "~/.claude/settings.json" = { source = "claude/.claude/settings.json", mode = "copy" }
+"~/.config/mise/conf.d/dotfiles-server.toml" = "mise/dotfiles.server.toml"
