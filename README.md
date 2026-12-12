@@ -37,11 +37,9 @@ The profile picks which `mise.<env>.toml` files load on this node (see [Node Pro
 
 ## Rex Copy Mode
 
-Press `Ctrl-a`, then `[` to open the focused pane's screen and retained scrollback in a read-only Neovim overlay with the terminal colors preserved. It starts at the newest output and uses standard Neovim motions and `/` search. Select with `v`, `V`, or `Ctrl-v`; yanking (`y`, `yy`, or `y{motion}`) copies plain text to the Rex client's clipboard without color codes and closes the overlay. Press `q` to close it without copying.
+Press `Ctrl-a`, then `[` to enter Rex's built-in copy mode on the focused pane. It uses Rex's default vi-style keys: `h`/`j`/`k`/`l`, `w`/`b`/`e`, `0`/`^`/`$`, `g`/`G`, `Ctrl-u`/`Ctrl-d` to move; `v`, `V`, or `Ctrl-v` to select; `y` or `Enter` to copy the selection to the Rex client's clipboard and leave; `D` to copy to the end of the line; `/` or `?` to search, then `n`/`N`. Press `q` or `Esc` to leave without copying.
 
-Copy mode loads at most the newest 5,000 lines or 128 KiB of styled output, whichever limit it hits first. The status line shows `[capped]` when older output was omitted. This only limits the Neovim view; Rex keeps its own scrollback.
-
-If the pane is running a full-screen app on the alternate screen, Rex captures only that screen. Run `rex config reload` after changing the Rex bindings.
+Run `rex config reload` after changing the Rex bindings.
 
 ## Rex Repository Picker
 

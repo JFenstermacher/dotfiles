@@ -1,7 +1,7 @@
 -- Every binding sits under the ctrl+a prefix so it works the same on every OS
 -- and client; Rex's own cmd shortcuts are left as they ship.
 rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
-rex.bind("ctrl+a>[", "copy_mode")
+rex.bind("ctrl+a>[", "pane.copy_mode.enter")
 
 -- Tabs, windows and panes
 rex.bind("ctrl+a>c", "client.tab.new")
