@@ -78,7 +78,8 @@ if top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"; then
 		cache="$cache_dir/pr-$key"
 		ttl=60
 		now="$(date +%s)"
-		mtime="$(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache" 2>/dev/null || echo 0)"
+		# GNU stat first: on Linux `stat -f` means "filesystem status" and prints junk.
+		mtime="$(stat -c %Y "$cache" 2>/dev/null || stat -f %m "$cache" 2>/dev/null || echo 0)"
 		if ((now - mtime > ttl)) && mkdir "$cache.lock" 2>/dev/null; then
 			# Refresh in the background; this render uses whatever is cached.
 			(
