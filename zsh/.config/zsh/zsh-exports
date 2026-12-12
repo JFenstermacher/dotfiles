@@ -28,6 +28,10 @@ export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
 # Auto-trust mise configs under repo main branches
 export MISE_TRUSTED_CONFIG_PATHS="$HOME/workspaces"
 
+# Marks a server node for the prompt (starship shows the hostname). The link
+# exists only where the server profile is applied (see mise.server.toml).
+[[ -e $XDG_CONFIG_HOME/mise/conf.d/dotfiles-server.toml ]] && export DOTFILES_SERVER=1
+
 # Terraform
 export TF_PLUGIN_CACHE_DIR="$XDG_CACHE_HOME/terraform/plugin-cache"
 

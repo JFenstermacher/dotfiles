@@ -1,5 +1,5 @@
 format = """
-$directory$git_branch$git_status$fill$cmd_duration$status
+$hostname$directory$git_branch$git_status$fill$cmd_duration$status
 $character"""
 
 add_newline = false
@@ -24,6 +24,15 @@ symbol = " "
 disabled = false
 format = "[$symbol]($style) "
 style = "blue"
+
+# Shown on server nodes (DOTFILES_SERVER, set in zsh-exports) and over SSH, so
+# a remote shell is never mistaken for a local one. Not ssh_only: rex shells
+# reached over Tailscale carry no SSH_* variables.
+[hostname]
+ssh_only = false
+detect_env_vars = ["DOTFILES_SERVER", "SSH_CONNECTION"]
+format = "[$hostname]($style) "
+style = "bold orange"
 
 [directory]
 style = "blue"
