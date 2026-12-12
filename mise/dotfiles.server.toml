@@ -2,11 +2,9 @@
 # links this into ~/.config/mise/conf.d, so it exists (and loads) only on
 # machines that use the server profile.
 
-[vars]
-k3s_version = "1.37.3+k3s1"
-
 [tools]
-k3s = { version = "{{ vars.k3s_version }}", os = ["linux"] }
+# Keep in step with the version in [bootstrap.services.k3s-rootless].command.
+k3s = { version = "1.37.3+k3s1", os = ["linux"] }
 
 # ---------------------------------------------------------------------------
 # k3s in rootless mode (experimental): a systemd user service running mise's
@@ -18,7 +16,8 @@ k3s = { version = "{{ vars.k3s_version }}", os = ["linux"] }
 # - Single node only.
 # - Needs lingering (`sudo loginctl enable-linger $USER`), which mise doesn't
 #   manage, so the service runs without a login session.
-# - To upgrade, bump k3s_version and run `mise bootstrap --only packages,files,services`.
+# - To upgrade, bump the version in [tools] and in the service command, then
+#   run `mise bootstrap --only packages,files,services`.
 # ---------------------------------------------------------------------------
 
 # newuidmap/newgidmap, the user-mode network stack, and the FUSE snapshotter.
@@ -48,7 +47,10 @@ Delegate=cpu cpuset io memory pids
 
 # Ubuntu (kernel.apparmor_restrict_unprivileged_userns=1) only lets profiled
 # binaries create user namespaces. Allow mise's k3s, any version, as Ubuntu's
-# own rootlesskit profile does.
+# own rootlesskit profile does. k3s unpacks itself into ~/.rancher/k3s/data and
+# re-runs from there, which is what creates the namespace, so match that too:
+# bin/k3s, the real file (AppArmor matches the resolved path, not the
+# bin/k3s-server symlink k3s execs).
 [bootstrap.files."/etc/apparmor.d/mise-k3s"]
 owner = "root"
 group = "root"
@@ -60,7 +62,7 @@ content = """
 abi <abi/5.0>,
 include <tunables/global>
 
-profile mise-k3s /home/*/.local/share/mise/installs/k3s/*/k3s flags=(unconfined) {
+profile mise-k3s /home/*/{.local/share/mise/installs/k3s/*/k3s,.rancher/k3s/data/*/bin/k3s} flags=(unconfined) {
   userns,
   @{exec_path} mr,
 
@@ -75,9 +77,14 @@ on_change = "reload"
 [bootstrap.services.k3s-rootless]
 scope = "user"
 description = "k3s (rootless)"
-# The versioned path, not the shim: bumping k3s_version changes this command,
-# so mise restarts the service on the new binary.
-command = "%h/.local/share/mise/installs/k3s/{{ vars.k3s_version }}/k3s server --rootless --snapshotter=fuse-overlayfs"
+# The versioned path, not the shim: bumping the version changes this command,
+# so mise restarts the service on the new binary. mise doesn't render templates
+# here, so the version is written out (keep it in step with [tools]).
+# local-storage-capacity-isolation=false: the kubelet can't read disk stats for
+# a root filesystem it doesn't know (ZFS in an Incus container, for one) and
+# otherwise exits with "failed to get rootfs info". The cost is no
+# ephemeral-storage requests, limits or eviction.
+command = "%h/.local/share/mise/installs/k3s/1.37.3+k3s1/k3s server --rootless --snapshotter=fuse-overlayfs --kubelet-arg=local-storage-capacity-isolation=false"
 environment = { PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" }
 restart = "always"
 requires_tools = true
