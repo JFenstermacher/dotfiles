@@ -33,7 +33,8 @@ The profile picks which `mise.<env>.toml` files load on this node (see [Node Pro
 3.  **Saves the node profile:** Uses the argument, or a fuzzy picker of the profiles in the repo when run interactively (the saved profile is listed first), or the saved profile when not interactive. Writes `~/.config/mise/miserc.local.toml` and links `mise/miserc.toml` to `~/.config/mise/miserc.toml`.
 4.  **Installs Dependencies:** Uses `mise install` to fetch all required CLI tools.
 5.  **Applies Dotfiles:** Uses `mise bootstrap dotfiles apply` to symlink the entries declared under `[dotfiles]` in `mise.toml` into `$HOME`.
-6.  **Applies System Config:** Runs `mise bootstrap --only packages,files,services` for the profile's `[bootstrap.*]` sections (system packages, files under `/etc`, system services), using sudo where needed. On `server` nodes this sets up rootless k3s (see below).
+6.  **Trusts `~/regent` for Claude Code:** Runs `claude/trust-dir`, which sets `projects["$HOME/regent"].hasTrustDialogAccepted = true` in `~/.claude.json`, so Regent's workers under `~/regent` don't stall at Claude Code's "do you trust this folder?" prompt. It changes only that key, replaces the file atomically, creates a minimal file if there is none, and does nothing when the entry is already there. The file itself is never linked or versioned (Claude Code rewrites it and it holds account data). On an existing machine, re-run `./bootstrap` or just `mise exec -- claude/trust-dir` from the dotfiles, ideally with no Claude Code session open.
+7.  **Applies System Config:** Runs `mise bootstrap --only packages,files,services` for the profile's `[bootstrap.*]` sections (system packages, files under `/etc`, system services), using sudo where needed. On `server` nodes this sets up rootless k3s (see below).
 
 ## Rex Copy Mode
 
