@@ -37,3 +37,8 @@ watchexec = "latest"
 awscli = { version = "latest", symlink_bins = "true" }
 claude = "latest"
 "npm:acpx" = "0.23.0"
+
+# Bootstrap packages for every machine. Rex comes from its Homebrew cask, which
+# links the CLI into /opt/homebrew/bin/rex; the cask exists only on macOS.
+[bootstrap.packages]
+"brew-cask:rex-app" = { version = "latest", os = ["macos"] }
