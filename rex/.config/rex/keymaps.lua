@@ -51,5 +51,4 @@ rex.bind("ctrl+a>g>r", "gh_repo_view")
 
 -- Projects: ctrl+a>p>…
 rex.bind("ctrl+a>p>s", "project_overview")
-rex.bind("ctrl+a>p>l", "project_switch")
 rex.bind("ctrl+a>p>m", "project_message_all")

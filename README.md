@@ -46,10 +46,9 @@ Run `rex config reload` after changing the Rex bindings.
 
 The Regent actions (`rex/.config/rex/actions/regent.lua`) run the `regent` CLI against the local daemon and act on the Rex client the key was pressed in:
 
-- `Ctrl-a`, `p`, `s`: the projects overview (`regent project overview`), the `overview` window of the `projects` session. It lists every open tracker project; Enter starts that project's orchestrator the first time, or switches to it.
-- `Ctrl-a`, `p`, `l`: a quick Rex picker over `regent project ls`, then `regent project switch <KEY>`.
+- `Ctrl-a`, `p`, `s`: the projects overview (`regent project overview`), the `overview` window of the `projects` session. Its list (`regent project overview --view`) shows every open tracker project. Enter starts that project's orchestrator the first time, or switches to it, and the list stays open. `/` filters on key, label and title (Esc clears), `s` shows all statuses, `r` refreshes, `a` shows or hides the architect, `j`/`k` move, and `Ctrl-C` quits. The task list's `p` opens it too.
 - `Ctrl-a`, `p`, `m`: send one request to every running orchestrator.
-- `Ctrl-a`, `a`: the overview with the architect's pane shown (`regent architect`); `Ctrl-a`, `Shift-a` hides or shows that pane (`regent architect --toggle`) without ending its conversation.
+- `Ctrl-a`, `a`: the overview with the architect's pane shown (`regent architect`); `Ctrl-a`, `Shift-a` hides or shows that pane (`regent architect --toggle`) without ending its conversation, from any pane, including the architect's own, where the list's `a` can't be pressed.
 
 The first `regent` command starts the daemon, which keeps that command's environment, and the hub's daemon needs `REGENT_TRACKER_SKULD_TOKEN` from it. The token is exported from a machine-local file in `~/.personal/zsh`, which `.zshrc` sources; Rex's server never reads shell startup files, so when the token is missing from its environment the actions load those files first. A daemon already started without the token keeps running without it: `regent daemon stop`, and the next command starts it again.
 
