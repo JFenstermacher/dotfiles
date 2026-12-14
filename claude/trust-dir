@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Mark a directory as trusted in Claude Code's ~/.claude.json, so Claude Code
+# started anywhere beneath it skips the "do you trust this folder?" prompt.
+#
+#   claude/trust-dir [DIR]    # DIR defaults to $HOME/regent
+#
+# Sets only projects[DIR].hasTrustDialogAccepted = true, leaving the rest of
+# the file as it is, and replaces the file atomically. Creates a minimal file
+# when there is none, and does nothing when the entry is already set. Claude
+# Code rewrites the file as it runs, so run this while no session is open.
+#
+# The file is $CLAUDE_JSON if set, else $CLAUDE_CONFIG_DIR/.claude.json, else
+# ~/.claude.json. Needs jq (bootstrap runs it through `mise exec`).
+set -euo pipefail
+
+dir="${1:-$HOME/regent}"
+if [[ -n "${CLAUDE_JSON:-}" ]]; then
+  file="$CLAUDE_JSON"
+elif [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then
+  file="$CLAUDE_CONFIG_DIR/.claude.json"
+else
+  file="$HOME/.claude.json"
+fi
+
+# Write through a symlink to its target, not over the link itself.
+while [[ -L "$file" ]]; do
+  target=$(readlink -- "$file")
+  [[ "$target" == /* ]] || target="$(dirname -- "$file")/$target"
+  file="$target"
+done
+
+# shellcheck disable=SC2016 # $dir is a jq variable
+filter='.projects[$dir].hasTrustDialogAccepted'
+
+if [[ -s "$file" ]]; then
+  # Exit status 1 means valid JSON without the entry; anything else is an error.
+  status=0
+  jq -e --arg dir "$dir" "$filter == true" "$file" >/dev/null || status=$?
+  if ((status == 0)); then
+    echo "Claude Code already trusts $dir"
+    exit 0
+  elif ((status != 1)); then
+    echo "trust-dir: cannot read $file as JSON; leaving it unchanged" >&2
+    exit 1
+  fi
+  src="$file"
+else
+  mkdir -p -- "$(dirname -- "$file")"
+  src=/dev/null
+fi
+
+tmp=$(mktemp "$file.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+if [[ "$src" == /dev/null ]]; then
+  jq -n --arg dir "$dir" "{} | $filter = true" >"$tmp"
+else
+  jq --arg dir "$dir" "$filter = true" "$src" >"$tmp"
+  # mktemp creates the file 0600; keep the original's mode if it differs.
+  chmod "$(stat -c %a "$file" 2>/dev/null || stat -f %Lp "$file")" "$tmp"
+fi
+mv -f -- "$tmp" "$file"
+trap - EXIT
+echo "Claude Code now trusts $dir ($file)"

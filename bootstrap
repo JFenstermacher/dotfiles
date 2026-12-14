@@ -209,6 +209,12 @@ fi
 log info "Installing all tools"
 mise --cd "$SCRIPT_DIR" install
 
+# Regent starts Claude Code workers under ~/regent. Trust that directory in
+# ~/.claude.json up front, or the first worker stalls at the trust prompt.
+log info "Trusting ~/regent for Claude Code"
+mise --cd "$SCRIPT_DIR" exec -- "$SCRIPT_DIR/claude/trust-dir" "$HOME/regent" ||
+  log warn "Could not trust ~/regent for Claude Code (run 'claude/trust-dir' from the dotfiles to retry)"
+
 # System packages, files under /etc, and system services the profile's config
 # declares in [bootstrap.*] (e.g. k3s on servers). Uses sudo when needed.
 log info "Applying system packages and services"
