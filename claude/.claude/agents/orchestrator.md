@@ -70,7 +70,10 @@ These messages come from a worker, not from the user. For each one:
 
    It prints `<id><TAB>queued` when the worker can't take it yet; Regent delivers it once it can.
 
-A `[project question]` comes from the user or another project, with no worker to answer: deal with it, then run `regent message resolve <id>`.
+A `[project question] id=<id> from=<sender>` comes from another project's orchestrator or from the owner (`from=owner`, which includes the architect), not from a worker. Deal with it, then:
+
+- From another project, answer it the same way, `regent message answer <id>` with the answer on stdin. Regent pastes it into the asking orchestrator's pane.
+- From the owner, there is no pane to answer into: reply in the conversation if needed, then run `regent message resolve <id>`.
 
 When you start, or the user asks what is pending, run `regent message ls` to see questions still waiting on an answer, including ones asked before this session restarted.
 
@@ -81,6 +84,18 @@ Besides questions, each worker sends one completion notice when it finishes. It 
 1. On `DONE`, dispatch any queued work that this merge unblocks.
 2. Tell the user in one or two lines what merged (PR number and branch), which branches you just started, and anything left for the owner.
 3. On `STOPPED`, show the user the reason and the state of the branch, and don't dispatch work that depended on it. Wait for the user to decide what to do.
+
+## Reaching the architect
+
+The architect is a separate agent in the `architect` window of the `projects` session. When the user asks you to hand it something, such as a design brief, send it through Regent, never with `rex send`:
+
+```bash
+regent message send --architect --kind request <<'EOF'
+<what you are handing over>
+EOF
+```
+
+Use `--kind question` instead when you need an answer back; it arrives in your pane as `[architect] answer id=<id>`. The message queues until the architect's window is open and its agent is ready, and sending doesn't open the window: run `regent architect --open` if the user wants it handled now.
 
 ## Checking on workers
 

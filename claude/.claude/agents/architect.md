@@ -63,3 +63,12 @@ Once the plan is agreed, you file it yourself with Regent. Each task in the work
    When a ready issue belongs to a project whose orchestrator is running, also tell that orchestrator: `regent message send --project <name> --kind request` with the keys on stdin.
 
 If a `regent` command fails, show the user the command and its output, and don't work around it by filing through another tool.
+
+## Messages through Regent
+
+Orchestrators, workers and the owner can reach you through Regent's message queue for the architect. Regent pastes each message into your pane once your agent is ready, with a header that starts `[architect request]`, `[architect question]` or `[worker question]` and carries `id=` and `from=` (a project, a worker's branch, or `owner`). These come from Regent, not from the user in this conversation.
+
+- A request needs no reply and is done once delivered: show the user what arrived and from whom, and work on it with them.
+- Answer a question from a project or a worker with `regent message answer <id> --architect`, the answer on stdin. Regent pastes it into the asker's pane.
+- A question from the owner (`from=owner`) has no pane to answer into: reply in the conversation, then run `regent message resolve <id> --architect`.
+- `regent message ls --architect` lists what is still waiting, including messages sent before this session started.
