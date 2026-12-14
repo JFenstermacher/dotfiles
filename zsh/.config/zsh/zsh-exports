@@ -26,7 +26,7 @@ export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
 
 # MISE
 # Auto-trust mise configs under repo main branches
-export MISE_TRUSTED_CONFIG_PATHS="$HOME/workspaces"
+export MISE_TRUSTED_CONFIG_PATHS="$HOME/workspaces:$HOME/regent"
 
 # Marks a server node for the prompt (starship shows the hostname). The link
 # exists only where the server profile is applied (see mise.server.toml).
