@@ -42,17 +42,22 @@ Press `Ctrl-a`, then `[` to enter Rex's built-in copy mode on the focused pane. 
 
 Run `rex config reload` after changing the Rex bindings.
 
-## Rex Repository Picker
+## Rex Regent Keys
 
-Press `Ctrl-a`, then `p` to open Regent’s repository inventory in a floating picker. Each row shows `owner/repo`, prefixed with 🟢 for a local checkout or ⚪ when not checked out. Type to filter, press `Enter` to switch to the selected repository’s session, or `Esc` to dismiss. The picker reads Regent’s inventory; use `regent repo sync --owner <owner>` to populate it from GitHub without cloning repositories.
+The Regent actions (`rex/.config/rex/actions/regent.lua`) run the `regent` CLI against the local daemon and act on the Rex client the key was pressed in:
 
-When creating a session, Regent clones a missing checkout using GitHub SSH. To let the picker switch the visible session, enable **Remote Control** in Rex Settings → **Rex Server**. If checkout or switching fails, the picker keeps the error visible until you press `Enter`.
+- `Ctrl-a`, `p`, `s`: the projects overview (`regent project overview`), the `overview` window of the `projects` session. It lists every open tracker project; Enter starts that project's orchestrator the first time, or switches to it.
+- `Ctrl-a`, `p`, `l`: a quick Rex picker over `regent project ls`, then `regent project switch <KEY>`.
+- `Ctrl-a`, `p`, `m`: send one request to every running orchestrator.
+- `Ctrl-a`, `a`: the overview with the architect's pane shown (`regent architect`); `Ctrl-a`, `Shift-a` hides or shows that pane (`regent architect --toggle`) without ending its conversation.
+
+The first `regent` command starts the daemon, which keeps that command's environment, and the hub's daemon needs `REGENT_TRACKER_SKULD_TOKEN` from it. The token is exported from a machine-local file in `~/.personal/zsh`, which `.zshrc` sources; Rex's server never reads shell startup files, so when the token is missing from its environment the actions load those files first. A daemon already started without the token keeps running without it: `regent daemon stop`, and the next command starts it again.
 
 ## Claude Orchestrator
 
-Personal machine only. Run `orch` (`claude --agent orchestrator`, Fable 5.2) inside a Regent-managed checkout. The orchestrator scopes each request and runs `~/.claude/bin/regent-dispatch`, which creates a `<effort>/<prefix>` worktree with `regent branch add`, then opens a Rex session `<owner>/<repo>@<branch>` without switching focus, with an `agent` pane running `claude --agent worker` on Opus 5.5 and the task as its first prompt.
+Personal and server machines. Regent runs one orchestrator per project (`claude --agent orchestrator`, Fable 5.2), in that project's window of the `projects` session. A project is a tracker project, identified by its key (`HM-5`), with a short label the orchestrator chooses. The orchestrator scopes each request and dispatches it with `regent worker dispatch`, which creates a `<effort>/<prefix>` worktree on a node Regent picks and opens a Rex session `<forge>:<owner>/<repo>@<branch>` without switching focus, with an `agent` pane running `claude --agent worker` on Opus 5.5 and the task as its first prompt.
 
-Workers delegate exploration and independent work to subagents. They send only questions back, using `~/.claude/bin/ask-orchestrator`, which pastes the question into the orchestrator's pane. The orchestrator relays each question to you and sends your answer back with `~/.claude/bin/rex-prompt`.
+Workers delegate exploration and independent work to subagents. They send only questions back, and one completion notice, with `regent message send`, which reaches the orchestrator by the project's key. The orchestrator relays each question to you and sends your answer back with `regent message answer`.
 
 After verifying and committing, a worker gets one code review from Antigravity with `~/.claude/bin/agy-review`, passing the task's success criteria on stdin. Claude Code has no ACP client, so the script uses [acpx](https://github.com/openclaw/acpx) (`~/.acpx/config.json` registers `agy acp --agent review-lead` as the `agy-review` agent, with read-only tool approval). The `review-lead` agy agent (`antigravity/.gemini/config/agents/`) runs on Gemini 4 Neon and only orchestrates: it invokes three `review-pass` subagents on Gemini 4 Hydrogen in parallel, each with one skill from `antigravity/` that owns a group of concerns: `review-correctness` (control flow, edge cases, concurrency, resource lifecycle), `review-safety` (security and trust boundaries, contracts with callers, tests), and `review-design` (success criteria, scope, data flow, layout, slop). Each pass returns findings as JSON (`file`, `line`, `severity`, `claim`, `evidence`, `fix`), and the lead merges them into one reply tagged by concern. Claude Sonnet 5.5 (`claude -p`, read-only tools) then checks every finding against the code and marks it confirmed, rejected, or duplicate, and the script prints only the confirmed ones under a `VERDICT:` line. A pass the lead reports as failed is skipped and noted; a lead run that fails or returns unusable JSON is retried once. The whole review runs once per worktree: after a review is printed, the script leaves `review-done` in the worktree's git dir and refuses later runs with exit status 4, so a worker can't loop review → fix → review. Exit status 3 means every pass was rejected because agy is out of credits or quota. The worker then skips the review and doesn't retry.
 

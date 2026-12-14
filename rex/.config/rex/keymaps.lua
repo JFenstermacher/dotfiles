@@ -22,6 +22,7 @@ rex.bind("ctrl+a>shift+h", "home_session")
 rex.bind("ctrl+a>shift+d", "dotfiles_session")
 rex.bind("ctrl+a>d", "dotfiles_session")
 rex.bind("ctrl+a>a", "architect_session")
+rex.bind("ctrl+a>shift+a", "architect_toggle")
 rex.bind("ctrl+a>r", "repository_picker")
 
 -- Branches
@@ -49,5 +50,6 @@ rex.bind("ctrl+a>g>p", "gh_pr_view")
 rex.bind("ctrl+a>g>r", "gh_repo_view")
 
 -- Projects: ctrl+a>p>…
-rex.bind("ctrl+a>p>s", "project_picker")
+rex.bind("ctrl+a>p>s", "project_overview")
+rex.bind("ctrl+a>p>l", "project_switch")
 rex.bind("ctrl+a>p>m", "project_message_all")

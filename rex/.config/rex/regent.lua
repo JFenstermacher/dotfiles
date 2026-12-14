@@ -65,11 +65,29 @@ local function regent_path()
 	return path
 end
 
+-- The first regent command starts the daemon, which keeps that command's
+-- environment; the hub's daemon needs the tracker token from it. Rex's server
+-- (a launchd or systemd service) never reads the shell's startup files, so when
+-- the token is missing here, load the machine-local files that .zshrc sources
+-- ($HOME/.personal/zsh, where the token is exported) before running regent.
+local PERSONAL_ENV = [[for f in "$HOME"/.personal/zsh/*(N.); do source "$f"; done >/dev/null 2>&1; exec "$@"]]
+
+local function env_prefix()
+	local token = os.getenv("REGENT_TRACKER_SKULD_TOKEN")
+	if token and token ~= "" then
+		return {}
+	end
+	return { "zsh", "-c", PERSONAL_ENV, "regent-env" }
+end
+
 -- Runs `regent <argv>` with `stdin` (a string, or nil for none) and returns its
 -- stdout. Raises regent's stderr when it fails. REX_SESSION and REX_BLOCK are
 -- removed so a message is sent as the owner, not as the focused session.
 function M.run(argv, stdin)
-	local args = { "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path(), "regent" }
+	local args = env_prefix()
+	for _, arg in ipairs({ "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path(), "regent" }) do
+		args[#args + 1] = arg
+	end
 	for _, arg in ipairs(argv) do
 		args[#args + 1] = arg
 	end
