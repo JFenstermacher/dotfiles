@@ -1,21 +1,8 @@
--- Regent for Rex actions: environment repair and the transport for the
--- generated client (regent_v1_client.lua, installed by `regent rex-plugin install`).
---
--- The client is generated on each machine and not committed. When it is missing,
--- this module still loads (block_cwd keeps working for other actions), M.missing
--- explains what to do, and the Regent actions raise that message when run.
-local has_client, regent_v1 = pcall(require, "regent_v1_client")
-
+-- Regent for Rex actions: runs the Go `regent` CLI, which talks to the Regent
+-- daemon. There is no generated Lua client any more.
 local M = {}
-if has_client then
-	M.v1 = regent_v1
-else
-	M.missing = "Regent's Rex client is not installed (regent_v1_client.lua could not be loaded). "
-		.. "Run `regent rex-plugin install`, then `rex config reload`."
-	rex.log("regent: " .. M.missing .. " Load error: " .. tostring(regent_v1):match("[^\n]*"))
-end
 
--- Unchanged from the previous regent.lua: the cwd of the focused block.
+-- The cwd of the focused block.
 function M.block_cwd(ctx)
 	local block_id = ctx.block_id
 	if not block_id and ctx.session_id then
@@ -78,75 +65,43 @@ local function regent_path()
 	return path
 end
 
--- Normalizes a finished command to what the client expects: { ok, stdout, stderr }.
--- h:wait() returns { ok, code, stdout, stderr } (checked with `rex do`).
-local function exec_result(res, err)
-	if type(res) ~= "table" then
-		return nil, tostring(err or "regent did not run")
-	end
-	local ok = res.ok
-	if ok == nil then
-		local code = res.code or res.exit_code or res.status
-		ok = code == 0
-	end
-	return { ok = ok == true, stdout = res.stdout or "", stderr = res.stderr or "" }
-end
-
--- The client's transport: runs `regent <argv>` with the request JSON on stdin,
--- with the variables in `unset` removed from its environment.
-local function exec(argv, stdin, unset)
-	local args = { "env" }
-	for _, name in ipairs(unset or {}) do
-		args[#args + 1] = "-u"
-		args[#args + 1] = name
-	end
-	args[#args + 1] = "PATH=" .. regent_path()
-	args[#args + 1] = "regent"
+-- Runs `regent <argv>` with `stdin` (a string, or nil for none) and returns its
+-- stdout. Raises regent's stderr when it fails. REX_SESSION and REX_BLOCK are
+-- removed so a message is sent as the owner, not as the focused session.
+function M.run(argv, stdin)
+	local args = { "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path(), "regent" }
 	for _, arg in ipairs(argv) do
 		args[#args + 1] = arg
 	end
-	-- rex.exec has no stdin; rex.exec.start does, with stdin = true.
 	local h, err = rex.exec.start(args, { stdin = true })
 	if not h then
-		return nil, tostring(err)
+		error(tostring(err), 0)
 	end
-	local written, write_err = pcall(function()
-		local ok, e = h:write(stdin)
-		if ok == nil and e ~= nil then
-			error(e, 0)
-		end
-		h:close_stdin()
-	end)
-	if not written then
-		return nil, "cannot send the request to regent: " .. tostring(write_err)
+	if stdin and stdin ~= "" then
+		h:write(stdin)
 	end
-	return exec_result(h:wait())
+	h:close_stdin()
+	local res, wait_err = h:wait()
+	if type(res) ~= "table" then
+		error(tostring(wait_err or "regent did not run"), 0)
+	end
+	local ok = res.ok
+	if ok == nil then
+		ok = (res.code or res.exit_code or res.status) == 0
+	end
+	if not ok then
+		local message = (res.stderr or ""):match("^%s*(.-)%s*$")
+		error(message ~= "" and message or "regent failed", 0)
+	end
+	return res.stdout or ""
 end
 
-local function on_warning(warning, method)
-	print("regent: " .. method .. ": " .. tostring(warning.message))
-end
-
-if has_client then
-	M.client = regent_v1.new({ exec = exec, on_warning = on_warning })
-	-- Calls made as the owner rather than as the session the action runs in:
-	-- without REX_SESSION and REX_BLOCK (and with no currentSessionId in the
-	-- request), Regent sees a sender in neither a project nor a branch session,
-	-- so a project request is labelled from=owner.
-	M.owner_client = regent_v1.new({
-		exec = function(argv, stdin)
-			return exec(argv, stdin, { "REX_SESSION", "REX_BLOCK" })
-		end,
-		on_warning = on_warning,
-	})
-end
-
--- The RexTarget of an action: its app client and the session it shows.
-function M.target(ctx)
-	if not ctx.client_id then
-		error("Regent actions require a client", 0)
+-- `--client <id>` for the app client an action runs in, so Regent switches that one.
+function M.client_args(ctx)
+	if ctx and ctx.client_id then
+		return { "--client", ctx.client_id }
 	end
-	return { clientId = ctx.client_id, currentSessionId = ctx.session_id }
+	return {}
 end
 
 return M
