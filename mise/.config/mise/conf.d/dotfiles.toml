@@ -31,7 +31,7 @@ jj = "latest"
 "npm:@earendil-works/pi-coding-agent" = "0.85.1"
 neovim = "0.12.5"
 aube = "1.26.0"
-regent = { version = "6.0.1", version_prefix = "regent-cli-v", matching_regex = "^regent-(darwin|linux)-(arm64|x64)$", bin = "regent", os = ["macos", "linux"] }
+regent = { version = "7.0.0", version_prefix = "regent-cli-v", matching_regex = "^regent-(darwin|linux)-(arm64|x64)$", bin = "regent", os = ["macos", "linux"] }
 regent-tracker-skuld = { version = "2.0.1", version_prefix = "regent-tracker-skuld-v", matching_regex = "^regent-tracker-skuld-(darwin|linux)-(arm64|x64)$", bin = "regent-tracker-skuld", os = ["macos", "linux"] }
 watchexec = "latest"
 awscli = { version = "latest", symlink_bins = "true" }
