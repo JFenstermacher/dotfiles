@@ -83,8 +83,14 @@ end
 -- Runs `regent <argv>` with `stdin` (a string, or nil for none) and returns its
 -- stdout. Raises regent's stderr when it fails. REX_SESSION and REX_BLOCK are
 -- removed so a message is sent as the owner, not as the focused session.
-function M.run(argv, stdin)
+-- `cwd` runs it there, for the commands whose default is "the checkout you run in".
+function M.run(argv, stdin, cwd)
 	local args = env_prefix()
+	if cwd and cwd ~= "" then
+		for _, arg in ipairs({ "/bin/sh", "-c", 'cd "$1" && shift && exec "$@"', "regent-cwd", cwd }) do
+			args[#args + 1] = arg
+		end
+	end
 	for _, arg in ipairs({ "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path(), "regent" }) do
 		args[#args + 1] = arg
 	end

@@ -19,12 +19,6 @@ local function retired(name, title)
 	})
 end
 
-retired("switch_session", "Switch Session…")
-retired("kill_session", "Kill Session…")
-retired("branch_picker", "Switch Branch…")
-retired("branch_home", "Go to Branch Home Session")
-retired("branch_add", "New Branch…")
-retired("last_session", "Go to Last Session")
 retired("home_session", "Go to Home Session")
 retired("toggle_terminal", "Toggle Terminal Split")
 retired("toggle_code_pane", "Toggle Code Pane")
@@ -56,6 +50,151 @@ rex.action({
 			return
 		end
 		regent.run(with_client(ctx, { "repo", "switch", repo }))
+	end,
+})
+
+-- Picks one item with rex.ui.pick and returns its id, or nil when cancelled.
+local function pick(opts)
+	local picked, err = rex.ui.pick(opts)
+	if err then
+		if err == "cancelled" then
+			return nil
+		end
+		error(err, 0)
+	end
+	local id = type(picked) == "table" and (picked.id or (picked.ids and picked.ids[1])) or picked
+	if type(id) ~= "string" or id == "" then
+		return nil
+	end
+	return id
+end
+
+-- Asks for one line of text with rex.ui.input and returns it trimmed, or nil.
+local function input(opts)
+	local value, err = rex.ui.input(opts)
+	if err then
+		if err == "cancelled" then
+			return nil
+		end
+		error(err, 0)
+	end
+	local text = type(value) == "table" and value.value or value
+	text = type(text) == "string" and text:match("^%s*(.-)%s*$") or ""
+	if text == "" then
+		return nil
+	end
+	return text
+end
+
+-- Rex keeps a focus history; stepping back with not_session_id lands in the
+-- last other session, which the client is then asked to show.
+rex.action({
+	name = "last_session",
+	title = "Go to Last Session",
+	run = function(ctx)
+		local req = {}
+		if ctx.session_id then
+			req.not_session_id = ctx.session_id
+		end
+		local res, err = rex.call("focus_history.reverse", req)
+		if not res then
+			error(tostring(err), 0)
+		end
+		if res.reversed == false or not res.session_id then
+			return "No earlier session"
+		end
+		rex.client.queue("session.select", { session_id = res.session_id, window_id = res.window_id })
+	end,
+})
+
+-- Ends a session picked from this server's sessions; Rex can undo it for a minute.
+rex.action({
+	name = "kill_session",
+	title = "Kill Session…",
+	run = function(ctx)
+		local list, err = rex.call("session.list")
+		if not list then
+			error(tostring(err), 0)
+		end
+		local items = {}
+		for _, s in ipairs(list.sessions or {}) do
+			local current = s.session_id == ctx.session_id and "current" or nil
+			items[#items + 1] = { id = s.session_id, title = s.label or s.session_id, detail = current }
+		end
+		local id = pick({ title = "Kill Session", placeholder = "Filter sessions…", items = items })
+		if not id then
+			return
+		end
+		local _, destroy_err = rex.call("session.destroy", { session_id = id, undoable = true })
+		if destroy_err then
+			error(tostring(destroy_err), 0)
+		end
+	end,
+})
+
+-- `regent worker ls` prints REPO@BRANCH<TAB>NODE<TAB>STATUS<TAB>STATE<TAB>SESSION;
+-- `regent worker switch` shows the picked worker's session in this client.
+rex.action({
+	name = "branch_picker",
+	title = "Switch Branch…",
+	run = function(ctx)
+		local items, nodes = {}, {}
+		for line in regent.run({ "worker", "ls" }):gmatch("[^\n]+") do
+			local branch, node, status, state, session = line:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)")
+			if session and session ~= "" then
+				nodes[session] = node
+				local title = branch:gsub("^github:", "")
+				items[#items + 1] = { id = session, title = title, subtitle = node, detail = status .. " " .. state }
+			end
+		end
+		local session = pick({ title = "Switch Branch", placeholder = "Filter workers…", items = items })
+		if not session then
+			return
+		end
+		local argv = { "worker", "switch", session }
+		if nodes[session] and nodes[session] ~= "" then
+			argv[#argv + 1] = "--node"
+			argv[#argv + 1] = nodes[session]
+		end
+		regent.run(with_client(ctx, argv))
+	end,
+})
+
+-- From a branch worktree, show this machine's checkout of the same repository:
+-- `regent repo switch` with no REPO takes the checkout it runs in.
+rex.action({
+	name = "branch_home",
+	title = "Go to Branch Home Session",
+	run = function(ctx)
+		local cwd = regent.block_cwd(ctx)
+		if not cwd then
+			error("Go to Branch Home Session: the focused pane has no directory", 0)
+		end
+		regent.run(with_client(ctx, { "repo", "switch" }), nil, cwd)
+	end,
+})
+
+-- `regent branch add` makes the branch and its worktree (on whichever node
+-- Regent places it) for the repository of the focused pane, and prints
+-- NODE<TAB>PATH<TAB>created|existing. It opens no session.
+rex.action({
+	name = "branch_add",
+	title = "New Branch…",
+	run = function(ctx)
+		local cwd = regent.block_cwd(ctx)
+		if not cwd then
+			error("New Branch: the focused pane has no directory", 0)
+		end
+		local branch = input({ title = "New Branch", placeholder = "Branch name…" })
+		if not branch then
+			return
+		end
+		local out = regent.run({ "branch", "add", branch }, nil, cwd)
+		local node, path, outcome = out:match("^([^\t]*)\t([^\t]*)\t([^\t\n]*)")
+		if not node then
+			return out
+		end
+		return string.format("%s %s on %s at %s", branch, outcome, node, path)
 	end,
 })
 
