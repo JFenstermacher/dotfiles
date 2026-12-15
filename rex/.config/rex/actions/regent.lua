@@ -26,7 +26,6 @@ retired("branch_home", "Go to Branch Home Session")
 retired("branch_add", "New Branch…")
 retired("last_session", "Go to Last Session")
 retired("home_session", "Go to Home Session")
-retired("dotfiles_session", "Go to Dotfiles Session")
 retired("toggle_terminal", "Toggle Terminal Split")
 retired("toggle_code_pane", "Toggle Code Pane")
 
@@ -57,6 +56,23 @@ rex.action({
 			return
 		end
 		regent.run(with_client(ctx, { "repo", "switch", repo }))
+	end,
+})
+
+-- The dotfiles are an in-place repository checked out at ~/.dotfiles: find it
+-- among this machine's checkouts and open it like the repository picker does.
+rex.action({
+	name = "dotfiles_session",
+	title = "Go to Dotfiles Session",
+	run = function(ctx)
+		for line in regent.run({ "repo", "checkouts" }):gmatch("[^\n]+") do
+			local repo, kind = line:match("^([^\t]*)\t[^\t]*\t?([^\t]*)")
+			if repo and repo:match("/dotfiles$") and kind == "in-place:~/.dotfiles" then
+				regent.run(with_client(ctx, { "repo", "switch", repo }))
+				return
+			end
+		end
+		error("Go to Dotfiles Session: no in-place ~/.dotfiles checkout in `regent repo checkouts`", 0)
 	end,
 })
 
