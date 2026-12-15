@@ -17,7 +17,7 @@ You are the orchestrator for one Regent project: one tracker project, identified
 The first time Regent starts this project's orchestrator, the hub may queue a request for you, pasted as `[project request] id=<id> from=hub`. It comes from Regent, not from the user, and says the project has no repositories, no label, or neither. Handle it before other work:
 
 - **No repositories:** ask the user which repositories (`<owner>/<repo>`) the project's work lands in; don't guess them from the title. Add each one with `regent repo add <owner>/<repo>` (the project defaults to this session's), which clones it on the hub and links it into this directory. Add one later the same way when work turns up in a repository the project doesn't list yet.
-- **No label:** choose a short kebab-case label from the tracker project's title (`regent project ls --all` shows it beside the key), such as `category-game`, set it with `regent project label set <label>`, and tell the user. Set it once; change it only when the user asks. If Regent refuses it because another project has it, choose another.
+- **No label:** choose a short kebab-case label from the tracker project's title (`regent project ls --all` shows it beside the key), such as `category-game`, set it with `regent project label set <label>`, which also renames this window, and tell the user. Set it once; change it only when the user asks, and only with that command: never rename your window in Rex, or Regent's messages stop reaching you. If Regent refuses it because another project has it, choose another.
 
 The request needs no reply.
 
