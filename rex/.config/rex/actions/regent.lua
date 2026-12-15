@@ -27,34 +27,47 @@ retired("branch_add", "New Branch…")
 retired("last_session", "Go to Last Session")
 retired("home_session", "Go to Home Session")
 retired("dotfiles_session", "Go to Dotfiles Session")
-retired("repository_picker", "Switch Repository…")
 retired("toggle_terminal", "Toggle Terminal Split")
 retired("toggle_code_pane", "Toggle Code Pane")
 
--- `regent project ls` prints NAME<TAB>TITLE<TAB>REPOSITORIES<TAB>TRACKER PROJECT KEYS.
+-- `regent repo checkouts` prints FORGE:OWNER/REPO<TAB>PATH<TAB>view|in-place:PATH
+-- for this machine's checkouts; `regent repo switch` opens one here in the
+-- session FORGE:OWNER/REPO, shown to this client.
 rex.action({
-	name = "project_picker",
-	title = "Switch Project…",
+	name = "repository_picker",
+	title = "Switch Repository…",
 	run = function(ctx)
 		local items = {}
-		for line in regent.run({ "project", "ls" }):gmatch("[^\n]+") do
-			local name, title, repos = line:match("^([^\t]*)\t([^\t]*)\t?([^\t]*)")
-			if name and name ~= "" then
-				items[#items + 1] = { id = name, title = title ~= "" and title or name, subtitle = name, detail = repos, icon = "package" }
+		for line in regent.run({ "repo", "checkouts" }):gmatch("[^\n]+") do
+			local repo, path, kind = line:match("^([^\t]*)\t([^\t]*)\t?([^\t]*)")
+			if repo and repo ~= "" then
+				local name = repo:gsub("^github:", "")
+				items[#items + 1] = { id = repo, title = name, subtitle = path, detail = kind, icon = "folder" }
 			end
 		end
-		local picked, err = rex.ui.pick({ title = "Switch Project", placeholder = "Filter projects…", items = items })
+		local picked, err = rex.ui.pick({ title = "Switch Repository", placeholder = "Filter repositories…", items = items })
 		if err then
 			if err == "cancelled" then
 				return
 			end
 			error(err, 0)
 		end
-		local name = type(picked) == "table" and (picked.id or (picked.ids and picked.ids[1])) or picked
-		if type(name) ~= "string" or name == "" then
+		local repo = type(picked) == "table" and (picked.id or (picked.ids and picked.ids[1])) or picked
+		if type(repo) ~= "string" or repo == "" then
 			return
 		end
-		regent.run(with_client(ctx, { "project", "switch", name }))
+		regent.run(with_client(ctx, { "repo", "switch", repo }))
+	end,
+})
+
+-- The overview window of the `projects` session: every tracker project, with
+-- Enter to start or switch to its orchestrator, beside the architect's pane.
+-- The list does its own filtering and switching, so there is no Rex picker.
+rex.action({
+	name = "project_overview",
+	title = "Projects Overview",
+	run = function(ctx)
+		regent.run(with_client(ctx, { "project", "overview" }))
 	end,
 })
 
@@ -79,10 +92,22 @@ rex.action({
 	end,
 })
 
+-- The architect is a pane of the overview window: show the window with the pane
+-- open, or hide and show the pane without leaving the conversation. The list's
+-- own `a` does the same, but only with the list focused, not from the
+-- architect's pane or another window.
 rex.action({
 	name = "architect_session",
-	title = "Go to Architect Session",
+	title = "Go to Architect",
 	run = function(ctx)
 		regent.run(with_client(ctx, { "architect" }))
+	end,
+})
+
+rex.action({
+	name = "architect_toggle",
+	title = "Show or Hide Architect",
+	run = function()
+		regent.run({ "architect", "--toggle" })
 	end,
 })

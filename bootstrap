@@ -219,8 +219,3 @@ mise --cd "$SCRIPT_DIR" exec -- "$SCRIPT_DIR/claude/trust-dir" "$HOME/regent" ||
 # declares in [bootstrap.*] (e.g. k3s on servers). Uses sudo when needed.
 log info "Applying system packages and services"
 mise --cd "$SCRIPT_DIR" bootstrap --only packages,files,services --yes
-
-# Generate Regent's Rex Lua client (gitignored) into ~/.config/rex. Regent's
-# mise postinstall hook regenerates it whenever the pinned version changes.
-log info "Installing Regent's Rex client"
-mise --cd "$SCRIPT_DIR" exec -- regent rex-plugin install

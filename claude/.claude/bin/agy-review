@@ -56,6 +56,12 @@ git rev-parse --git-dir >/dev/null 2>&1 || die "not inside a git repository"
 cd "$(git rev-parse --show-toplevel)"
 
 done_marker="$(git rev-parse --absolute-git-dir)/review-done"
+# An in-place checkout (REGENT_IN_PLACE) is shared by every worker in turn, so
+# mark the review per worker there (its Rex pane, else its issue), not per git dir.
+worker_id="${REX_BLOCK:-${REGENT_ISSUE:-}}"
+if [[ -n "${REGENT_IN_PLACE:-}" && -n "$worker_id" ]]; then
+	done_marker+="-$(printf '%s' "$worker_id" | tr -c 'A-Za-z0-9._-' '_')"
+fi
 if [[ -e "$done_marker" ]]; then
 	echo "agy-review: this worktree was already reviewed ($(cat "$done_marker")). It runs once per task: don't re-run it, act on the first review." >&2
 	exit 4
