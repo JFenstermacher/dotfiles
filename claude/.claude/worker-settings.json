@@ -6,10 +6,13 @@
       "Bash(gh pr checks:*)",
       "Bash(regent pr status:*)",
       "Bash(gh pr merge:*)",
-      "Bash(~/.claude/bin/agy-review:*)",
-      "Bash(/Users/jonathanfenstermacher/.claude/bin/agy-review:*)"
+      "Bash(regent review request:*)",
+      "Bash(regent review ask:*)",
+      "Bash(regent advisor ask:*)",
+      "Bash(regent worker capture:*)"
     ],
     "deny": [
+      "Agent(isolation:worktree)",
       "Bash(git push * main)",
       "Bash(git push * main *)",
       "Bash(git push *:main)",

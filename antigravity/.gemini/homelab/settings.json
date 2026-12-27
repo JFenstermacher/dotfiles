@@ -1,0 +1,11 @@
+{
+  "agentMode": "",
+  "permissions": {
+    "allow": ["read_file(*)", "write_file(*)", "command(regex:[\\s\\S]*)"],
+    "deny": [
+      "command(regex:[\\s\\S]*\\bgit(\\s+(-C\\s+\\S+|-c\\s+\\S+|--?[A-Za-z][\\w-]*(=\\S*)?))*\\s+push\\b[^;&|\\n]*[\\s:/+'\"](main|master)(['\"]?[\\s;&|)][\\s\\S]*|['\"])?)",
+      "command(regex:[\\s\\S]*\\bgit(\\s+(-C\\s+\\S+|-c\\s+\\S+|--?[A-Za-z][\\w-]*(=\\S*)?))*\\s+push\\b[^;&|\\n]*\\s(--force|-[A-Za-z]*f[A-Za-z]*|--all|--mirror)([\\s;&|)][\\s\\S]*)?)",
+      "command(regex:[\\s\\S]*\\bgit(\\s+(-C\\s+\\S+|-c\\s+\\S+|--?[A-Za-z][\\w-]*(=\\S*)?))*\\s+push\\b[^;&|\\n]*\\s['\"]?\\+[^\\s;&|][\\s\\S]*)"
+    ]
+  }
+}

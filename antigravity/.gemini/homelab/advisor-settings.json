@@ -1,0 +1,41 @@
+{
+  "agentMode": "",
+  "permissions": {
+    "allow": [
+      "read_file(*)",
+      "command(git log)",
+      "command(git diff)",
+      "command(git show)",
+      "command(git status)",
+      "command(git grep)",
+      "command(git blame)",
+      "command(git rev-parse)",
+      "command(git merge-base)",
+      "command(ls)",
+      "command(rg)",
+      "command(cat)",
+      "command(head)",
+      "command(tail)",
+      "command(wc)",
+      "command(grep)",
+      "command(regent issue show)",
+      "command(regent advisor reply)",
+      "command(regex:regent advisor reply <<[\\s\\S]*)"
+    ],
+    "deny": [
+      "write_file(*)",
+      "command(git commit)",
+      "command(git push)",
+      "command(git checkout)",
+      "command(git switch)",
+      "command(git reset)",
+      "command(git stash)",
+      "command(git rebase)",
+      "command(git merge)",
+      "command(gh pr create)",
+      "command(gh pr merge)",
+      "command(regent message send)",
+      "command(regex:\\s*(git|rg|grep|ls|cat|head|tail|wc)\\b[^\\n]*(--(output|pre|open-files-in-pager|ext-diff|textconv|exec)\\b|\\s-O|>)[\\s\\S]*)"
+    ]
+  }
+}

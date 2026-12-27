@@ -9,6 +9,7 @@
 "~/.zshenv" = "zsh/.zshenv"
 "~/.config/nvim" = "nvim/.config/nvim"
 "~/.config/nvim-writing" = "nvim/.config/nvim-writing"
+"~/.local/bin" = { source = "bin/.local/bin", mode = "symlink-each" }
 "~/.local/share/mise/plugins/mimiskelda" = { source = "mise/.local/share/plugins/mimiskelda", mode = "symlink" }
 
 [tools]

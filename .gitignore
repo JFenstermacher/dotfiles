@@ -4,6 +4,7 @@
 __pycache__/
 *.py[cod]
 !mise/.local
+!bin/.local
 
 # Shell state that must live in XDG_STATE_HOME, never in the repo
 zsh/.config/zsh/.zsh_history

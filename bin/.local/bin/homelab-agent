@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+for dir in "$HOME/.local/share/mise/shims" "$HOME/.local/bin" /opt/homebrew/bin; do
+  case ":$PATH:" in
+  *":$dir:"*) ;;
+  *) [ -d "$dir" ] && PATH="$PATH:$dir" ;;
+  esac
+done
+export PATH
+
+jq=${JQ:-jq}
+
+usage() {
+  echo "usage: homelab-agent <worker|advisor|orchestrator|architect> [prompt]" >&2
+  echo "       homelab-agent use <claude|agy>" >&2
+  echo "       homelab-agent which" >&2
+  exit 2
+}
+
+config=${HOMELAB_AGENT_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/homelab}
+
+first_word() {
+  local word=""
+  if [ -r "$1" ]; then
+    read -r word _ <"$1" || true
+  fi
+  printf '%s' "$word"
+}
+
+chosen() {
+  local agent=${HOMELAB_AGENT:-}
+  if [ -z "$agent" ]; then
+    agent=$(first_word "$config/agent")
+  fi
+  printf '%s' "${agent:-claude}"
+}
+
+[ $# -ge 1 ] || usage
+role=$1
+shift
+
+case $role in
+use)
+  [ $# -eq 1 ] || usage
+  case $1 in
+  claude | agy) ;;
+  *) usage ;;
+  esac
+  mkdir -p "$config"
+  tmp=$(mktemp "$config/agent.XXXXXX")
+  printf '%s\n' "$1" >"$tmp"
+  mv -f "$tmp" "$config/agent"
+  echo "homelab-agent: new sessions on this machine start on $1; running ones keep their agent until restarted"
+  exit 0
+  ;;
+which)
+  chosen
+  echo
+  exit 0
+  ;;
+worker | advisor | orchestrator | architect) ;;
+*) usage ;;
+esac
+
+agent=$(chosen)
+case $agent in
+claude)
+  case $role in
+  worker) exec claude --agent worker --model claude-opus-5-5 --settings "$HOME/.claude/worker-settings.json" "$@" ;;
+  advisor) exec claude --agent advisor --settings "$HOME/.claude/advisor-settings.json" "$@" ;;
+  *) exec claude --agent "$role" "$@" ;;
+  esac
+  ;;
+agy)
+  model=${HOMELAB_AGY_MODEL:-}
+  if [ -z "$model" ]; then
+    model=$(first_word "$config/agy-model-$role")
+  fi
+  if [ -z "$model" ]; then
+    model=$(first_word "$config/agy-model")
+  fi
+  model=${model:-claude-opus-5-5-high}
+  case $role in
+  advisor) settings=$HOME/.gemini/homelab/advisor-settings.json ;;
+  *) settings=$HOME/.gemini/homelab/settings.json ;;
+  esac
+  session=$("$jq" -c --arg workspace "$(pwd -P)" ".trustedWorkspaces = [\$workspace]" "$settings")
+  export AGY_CLI_HIDE_ACCOUNT_INFO=1
+  if [ $# -gt 0 ]; then
+    exec agy --agent "$role" --model "$model" --dangerously-skip-permissions --settings "$session" -i "$@"
+  fi
+  exec agy --agent "$role" --model "$model" --dangerously-skip-permissions --settings "$session"
+  ;;
+*)
+  echo "homelab-agent: $config/agent names '$agent'; expected claude or agy (homelab-agent use claude)" >&2
+  exit 2
+  ;;
+esac
