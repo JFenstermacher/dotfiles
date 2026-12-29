@@ -38,6 +38,16 @@ function M.block_cwd(ctx)
 	return nil
 end
 
+function M.login_path()
+	if rex.exec and type(rex.exec.login_path) == "function" then
+		local ok, path = pcall(rex.exec.login_path)
+		if ok and type(path) == "string" and path ~= "" then
+			return path
+		end
+	end
+	return os.getenv("PATH") or "/usr/bin:/bin"
+end
+
 -- Rex actions inherit neither the shell's mise shims nor the Rex CLI directory.
 local function regent_path()
 	local data_home = os.getenv("MISE_DATA_DIR")
@@ -48,7 +58,7 @@ local function regent_path()
 		end
 		data_home = xdg .. "/mise"
 	end
-	local path = data_home .. "/shims:" .. (os.getenv("PATH") or "/usr/bin:/bin")
+	local path = data_home .. "/shims:" .. M.login_path()
 	local rex_bin = os.getenv("REX_BIN_DIR")
 	if not rex_bin or rex_bin == "" then
 		local bundled = os.getenv("HOME")
@@ -83,17 +93,24 @@ end
 -- Runs `regent <argv>` with `stdin` (a string, or nil for none) and returns its
 -- stdout. Raises regent's stderr when it fails. REX_SESSION and REX_BLOCK are
 -- removed so a message is sent as the owner, not as the focused session.
--- `cwd` runs it there, for the commands whose default is "the checkout you run in".
-function M.run(argv, stdin, cwd)
+-- `opts` may supply `cwd` (runs it there, for commands whose default is "the
+-- checkout you run in") and/or `session` (sets REX_SESSION for context-aware
+-- commands like `regent architect`).
+function M.run(argv, stdin, opts)
 	local args = env_prefix()
+	local cwd = opts and opts.cwd
 	if cwd and cwd ~= "" then
 		for _, arg in ipairs({ "/bin/sh", "-c", 'cd "$1" && shift && exec "$@"', "regent-cwd", cwd }) do
 			args[#args + 1] = arg
 		end
 	end
-	for _, arg in ipairs({ "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path(), "regent" }) do
+	for _, arg in ipairs({ "env", "-u", "REX_SESSION", "-u", "REX_BLOCK", "PATH=" .. regent_path() }) do
 		args[#args + 1] = arg
 	end
+	if opts and opts.session and opts.session ~= "" then
+		args[#args + 1] = "REX_SESSION=" .. opts.session
+	end
+	args[#args + 1] = "regent"
 	for _, arg in ipairs(argv) do
 		args[#args + 1] = arg
 	end

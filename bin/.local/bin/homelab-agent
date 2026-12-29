@@ -12,7 +12,7 @@ export PATH
 jq=${JQ:-jq}
 
 usage() {
-  echo "usage: homelab-agent <worker|advisor|orchestrator|architect> [prompt]" >&2
+  echo "usage: homelab-agent <worker|advisor|orchestrator|architect|director> [prompt]" >&2
   echo "       homelab-agent use <claude|agy>" >&2
   echo "       homelab-agent which" >&2
   exit 2
@@ -59,7 +59,7 @@ which)
   echo
   exit 0
   ;;
-worker | advisor | orchestrator | architect) ;;
+worker | advisor | orchestrator | architect | director) ;;
 *) usage ;;
 esac
 

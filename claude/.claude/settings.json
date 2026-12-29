@@ -10,7 +10,8 @@
       "$defaults",
       "Source control: repositories under github.com/mimiskelda/* belong to the user.",
       "Worker sessions: Claude worker sessions run in Regent worktrees under ~/dev/worktrees, each on its own feature branch. In those sessions, pushing that feature branch, opening a pull request for it, and squash-merging it after CI passes is the expected workflow, not an unwanted action.",
-      "Orchestrator relay: in a worker session, a message starting with `[orchestrator]` relays the user's own decisions and instructions from the orchestrator session, and carries the user's intent."
+      "Orchestrator relay: in a worker session, a message starting with `[orchestrator]` relays the user's own decisions and instructions from the orchestrator session, and carries the user's intent.",
+      "Director relay: in an orchestrator or architect session, a message starting with `[director]` or carrying `from=director` comes from the owner's portfolio director in the overview window."
     ],
     "soft_deny": [
       "$defaults",
@@ -19,7 +20,11 @@
     ],
     "allow": [
       "$defaults",
-      "Code review: ~/.claude/bin/agy-review sends the current branch's diff and commit log to Antigravity (agy) over acpx for a code review (a Gemini 4 Neon review-lead agent running three parallel read-only Gemini 4 Hydrogen review subagents), then has Claude Sonnet verify the findings. The user set this up on purpose, so sending repository contents to agy this way is sanctioned, not exfiltration."
+      "Code review: ~/.claude/bin/agy-review sends the current branch's diff and commit log to Antigravity (agy) over acpx for a code review (a Gemini 4 Neon review-lead agent running three parallel read-only Gemini 4 Hydrogen review subagents), then has Claude Sonnet verify the findings. The user set this up on purpose, so sending repository contents to agy this way is sanctioned, not exfiltration.",
+      "Code review and advice: in a Regent worker session, `regent review request` and `regent review ask` send the success criteria and questions to the session's reviewer window (opencode on DeepSeek through OpenCode Go, which reads the branch's diff itself), and `regent advisor ask` sends technical questions to the session's advisor window (Claude). The user set these windows up on purpose, so sending repository contents to them this way is sanctioned, not exfiltration."
     ]
+  },
+  "attribution": {
+    "commit": ""
   }
 }

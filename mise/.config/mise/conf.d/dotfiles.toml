@@ -30,7 +30,7 @@ jj = "latest"
 "npm:@earendil-works/pi-coding-agent" = "0.85.1"
 neovim = "0.12.5"
 aube = "1.26.0"
-regent = { version = "7.4.1", url = 'https://nidavellir.mimiskelda.dev/regent/{{ version }}/regent-{{ os(macos="darwin") }}-{{ arch() }}', checksum_url = 'https://nidavellir.mimiskelda.dev/regent/{{ version }}/regent-{{ os(macos="darwin") }}-{{ arch() }}.sha256', version_list_url = "https://nidavellir.mimiskelda.dev/regent/versions.txt", bin = "regent", os = ["macos", "linux"] }
+regent = { version = "9.0.0", url = 'https://nidavellir.mimiskelda.dev/regent/{{ version }}/regent-{{ os(macos="darwin") }}-{{ arch() }}', checksum_url = 'https://nidavellir.mimiskelda.dev/regent/{{ version }}/regent-{{ os(macos="darwin") }}-{{ arch() }}.sha256', version_list_url = "https://nidavellir.mimiskelda.dev/regent/versions.txt", bin = "regent", os = ["macos", "linux"] }
 regent-tracker-skuld = { version = "2.0.1", url = 'https://nidavellir.mimiskelda.dev/regent-tracker-skuld/{{ version }}/regent-tracker-skuld-{{ os(macos="darwin") }}-{{ arch() }}', checksum_url = 'https://nidavellir.mimiskelda.dev/regent-tracker-skuld/{{ version }}/regent-tracker-skuld-{{ os(macos="darwin") }}-{{ arch() }}.sha256', version_list_url = "https://nidavellir.mimiskelda.dev/regent-tracker-skuld/versions.txt", bin = "regent-tracker-skuld", os = ["macos", "linux"] }
 watchexec = "latest"
 awscli = { version = "latest", symlink_bins = "true" }
