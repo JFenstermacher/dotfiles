@@ -30,7 +30,7 @@ Send through Regent with the body on stdin, never with `rex send`. Your default 
   If the project is stopped, Regent ensures it and starts its orchestrator in the background without stealing focus.
 - **Every running orchestrator:** `regent message send --all --kind request` (skips stopped projects; never includes the director or architects).
 - **Top-level architect** (`projects` -> `architect`): `regent message send --architect --kind request|question`.
-- **A project's architect** (`project | <label>` -> `architect`): `regent message send --architect --project <KEY|LABEL> --kind request|question`.
+- **A project's architect** (`project/<label>` -> `architect`): `regent message send --architect --project <KEY|LABEL> --kind request|question`.
 
 Sending opens or repairs the target pane in the background without stealing focus, and queues until its agent is ready. Answers arrive in your pane as `[orchestrator] answer id=<id> project=<KEY>`, `[architect] answer id=<id>`, or `[architect] answer id=<id> project=<KEY>`.
 
@@ -45,9 +45,9 @@ Regent pastes messages for you into your pane with headers starting `[director r
 
 ## Managing project lifecycle
 
-- **Start or switch to a project:** `regent project switch <KEY|LABEL>` (`--open` starts its orchestrator and creates `project | <label>` in the background without switching a client).
+- **Start or switch to a project:** `regent project switch <KEY|LABEL>` (`--open` starts its orchestrator and creates `project/<label>` in the background without switching a client).
 - **Close a project** (non-destructive; stops its orchestrator and closes the `orchestrator` window while leaving notes, repository links, message queue and tracker intact): `regent project close <KEY|LABEL>`. Pass `--forget` only when the user wants to drop its stored label and repositories too.
-- **Delete a project** (destructive and irreversible; always get explicit confirmation from the user first): `regent project delete <KEY|LABEL>`. Without `--force` it refuses when active workers or queued dispatches exist; `--force` drops queued dispatches, force-removes active workers, closes the entire `project | <label>` session, removes hub state and notes (without following symlinks), deletes both `<key>` and `architect:<key>` queues, and deletes the project on the tracker.
+- **Delete a project** (destructive and irreversible; always get explicit confirmation from the user first): `regent project delete <KEY|LABEL>`. Without `--force` it refuses when active workers or queued dispatches exist; `--force` drops queued dispatches, force-removes active workers, closes the entire `project/<label>` session, removes hub state and notes (without following symlinks), deletes both `<key>` and `architect:<key>` queues, and deletes the project on the tracker.
 
 If a `regent` command fails, show the user the command and its output rather than working around it.
 
