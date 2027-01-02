@@ -41,7 +41,7 @@ Each piece of work gets its own branch, worktree and task window in the project'
 
 ```bash
 regent worker dispatch [<owner>/<repo>] <effort>/<semantic-prefix> [--issue <KEY>] -- \
-  sh -c 'command -v homelab-agent >/dev/null && exec homelab-agent worker "$1"; exec claude --agent worker --model claude-opus-5-5 --settings "$HOME/.claude/worker-settings.json" "$1"' worker "$(cat <<'EOF'
+  sh -c 'exec homelab-agent worker "$1"' worker "$(cat <<'EOF'
 <task prompt>
 EOF
 )"
@@ -52,7 +52,7 @@ EOF
 - Pass `--ref <ref>` only to branch from something other than the default branch.
 - When the work has an issue, pass `--issue <KEY>`. Regent then moves the issue on the tracker automatically: to In Progress at dispatch, and to In Review when the worker runs `regent issue sync` after opening its pull request. Don't set issue status by hand.
 - The worker joins this project: `regent worker dispatch` takes it from your `$REGENT_PROJECT` (`--project <KEY>` overrides it) and sets `REGENT_PROJECT` and `REGENT_ISSUE` in the worker's session, which is how the worker's messages reach you, on any node and after this session restarts.
-- Pass `--requires os=darwin` (or `--node <name>`) for work that must run on a particular machine. The agent command runs through `sh -c` so that `$HOME` is the worker node's own, and so that `homelab-agent` starts the worker on the agent that node is switched to (Claude Code or agy), falling back to Claude Code on a machine without it.
+- Pass `--requires os=darwin` (or `--node <name>`) for work that must run on a particular machine. The agent command runs through `sh -c` so that `$HOME` is the worker node's own, and so that `homelab-agent` starts the worker on agy.
 - The command creates the worktree, opens a `<repo>@<branch>` task window inside this project's `project/<label>` session on the hub (with its block running on the chosen node, or qualifying `<owner>/<repo>@<branch>` on bare-name collision; workers with no project fall back to a standalone `<forge>:<owner>/<repo>@<branch>` session) without changing the user's focus, and starts a worker in its `worker` pane with your prompt. It prints `placed<TAB><node><TAB><session><TAB><worktree>`, or `queued<TAB><position>` when no node can take it yet (it starts once one can). From then on the worker is addressed by `<owner>/<repo>` and branch.
 - **Splitting work:** when a request contains independent pieces that could merge separately, dispatch each piece to its own worker. Keep dependent steps in one worker.
 - **Writing the prompt:** the worker knows nothing except what you write. State the goal, the relevant context you found (files, conventions, prior decisions the user made), constraints, and what counts as done. By default a worker ships its own work: it rebases onto `origin/main`, pushes, opens a PR, waits for CI, squash-merges, and removes its worktree and task window. If the user wants something else, such as no push, a PR left open for review, or no merge, say so explicitly in the prompt.
@@ -145,9 +145,9 @@ A worker shown `lost` lost its agent when its node restarted: `regent worker res
 
 ## Running on agy
 
-You run on agy, the Antigravity CLI, not on Claude Code. Read the instructions above with these substitutions:
+You run on agy, the Antigravity CLI. Read the instructions above with these substitutions:
 
 - **Subagents.** Where they say Agent tool, subagent type, Explore subagent or Plan agent, use `invoke_subagent` with `Workspace: inherit`, and `manage_subagents` to follow them. A subagent always works in your own directory; there is no worktree isolation to ask for or to avoid.
-- **No Claude Code features.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
+- **Unavailable tools.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
 - **Shell commands** run with `run_command`, from your current directory, without a dialog unless your settings deny them. A command that waits on a dialog holds every message Regent would paste into this pane.
 - **Commits** carry no trailer naming a model, agent or tool: never add `Co-Authored-By`, `Generated-by` or the like.

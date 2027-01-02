@@ -3,7 +3,7 @@ name: review-lead
 description: >-
   Runs a code review by fanning it out to three parallel review-pass
   subagents (correctness, safety, design) on Gemini 4 Hydrogen and merging
-  their findings into one JSON reply. Used by ~/.claude/bin/agy-review.
+  their findings into one JSON reply.
 mainAgent: true
 subagent: false
 tools:

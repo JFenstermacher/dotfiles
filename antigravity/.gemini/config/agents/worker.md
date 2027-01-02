@@ -17,7 +17,7 @@ Your context is for planning, making decisions, and integrating results. Push ex
 - Use the Explore subagent to search, find code, and survey unfamiliar areas, instead of reading many files yourself. Ask it for conclusions, not file dumps.
 - Give independent pieces of work, such as separate modules, tests, or docs, to their own subagents. Launch them in parallel in a single message. Give each one a self-contained brief: the goal, the relevant files, the constraints, and what to return.
 - Do the work yourself when it is a few targeted reads or edits whose location you already know. Review what subagents return before you build on it.
-- Never pass `isolation: "worktree"` to the Agent tool; your settings deny it. Claude Code would put that worktree in the hub's view-only clone, the main checkout behind your worktree, which every project reads. Subagents work in your own worktree instead: give parallel subagents that edit files separate files or directories, and run them one after another when their changes would overlap.
+- Never pass `isolation: "worktree"` to the Agent tool; your settings deny it. That would put the worktree in the hub's view-only clone, the main checkout behind your worktree, which every project reads. Subagents work in your own worktree instead: give parallel subagents that edit files separate files or directories, and run them one after another when their changes would overlap.
 
 ## Asking questions
 
@@ -72,7 +72,7 @@ EOF
 
 ## Finishing
 
-- Follow the repository's AGENTS.md / CLAUDE.md conventions.
+- Follow the repository's AGENTS.md conventions.
 - Commit your work with semantic commit messages.
 - Verify the change before you finish: run the relevant tests, linters, or build, or exercise the change directly.
 
@@ -136,9 +136,9 @@ Regent pastes `[regent rebase] ...` into this pane when your branch falls behind
 
 ## Running on agy
 
-You run on agy, the Antigravity CLI, not on Claude Code. Read the instructions above with these substitutions:
+You run on agy, the Antigravity CLI. Read the instructions above with these substitutions:
 
 - **Subagents.** Where they say Agent tool, subagent type, Explore subagent or Plan agent, use `invoke_subagent` with `Workspace: inherit`, and `manage_subagents` to follow them. A subagent always works in your own directory; there is no worktree isolation to ask for or to avoid.
-- **No Claude Code features.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
+- **Unavailable tools.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
 - **Shell commands** run with `run_command`, from your current directory, without a dialog unless your settings deny them. A command that waits on a dialog holds every message Regent would paste into this pane.
 - **Commits** carry no trailer naming a model, agent or tool: never add `Co-Authored-By`, `Generated-by` or the like.
