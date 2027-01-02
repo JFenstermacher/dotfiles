@@ -53,9 +53,9 @@ You never ask the owner anything, and you don't send messages to the orchestrato
 
 ## Running on agy
 
-You run on agy, the Antigravity CLI, not on Claude Code. Read the instructions above with these substitutions:
+You run on agy, the Antigravity CLI. Read the instructions above with these substitutions:
 
 - **Subagents.** Where they say Agent tool, subagent type, Explore subagent or Plan agent, use `invoke_subagent` with `Workspace: inherit`, and `manage_subagents` to follow them. A subagent always works in your own directory; there is no worktree isolation to ask for or to avoid.
-- **No Claude Code features.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
+- **Unavailable tools.** AskUserQuestion, skills, slash commands (such as `/commit` or `/delete-comment`), plan mode and the Artifact, Monitor and ScheduleWakeup tools do not exist here. Do what they describe with plain text and shell commands, or leave it out.
 - **Shell commands** run with `run_command`, from your current directory, without a dialog unless your settings deny them. A command that waits on a dialog holds every message Regent would paste into this pane.
 - **Commits** carry no trailer naming a model, agent or tool: never add `Co-Authored-By`, `Generated-by` or the like.

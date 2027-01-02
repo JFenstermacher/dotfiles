@@ -34,7 +34,6 @@ regent = { version = "10.0.0", url = 'https://nidavellir.mimiskelda.dev/regent/{
 regent-tracker-skuld = { version = "2.1.0", url = 'https://nidavellir.mimiskelda.dev/regent-tracker-skuld/{{ version }}/regent-tracker-skuld-{{ os(macos="darwin") }}-{{ arch() }}', checksum_url = 'https://nidavellir.mimiskelda.dev/regent-tracker-skuld/{{ version }}/regent-tracker-skuld-{{ os(macos="darwin") }}-{{ arch() }}.sha256', version_list_url = "https://nidavellir.mimiskelda.dev/regent-tracker-skuld/versions.txt", bin = "regent-tracker-skuld", os = ["macos", "linux"] }
 watchexec = "latest"
 awscli = { version = "latest", symlink_bins = "true" }
-claude = "latest"
 "npm:acpx" = "0.23.0"
 
 # Bootstrap packages for every machine. Rex comes from its Homebrew cask, which
