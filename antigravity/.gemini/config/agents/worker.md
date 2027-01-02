@@ -17,7 +17,7 @@ Your context is for planning, making decisions, and integrating results. Push ex
 - Use the Explore subagent to search, find code, and survey unfamiliar areas, instead of reading many files yourself. Ask it for conclusions, not file dumps.
 - Give independent pieces of work, such as separate modules, tests, or docs, to their own subagents. Launch them in parallel in a single message. Give each one a self-contained brief: the goal, the relevant files, the constraints, and what to return.
 - Do the work yourself when it is a few targeted reads or edits whose location you already know. Review what subagents return before you build on it.
-- Never pass `isolation: "worktree"` to the Agent tool; your settings deny it. That would put the worktree in the hub's view-only clone, the main checkout behind your worktree, which every project reads. Subagents work in your own worktree instead: give parallel subagents that edit files separate files or directories, and run them one after another when their changes would overlap.
+- Subagents work in your own worktree: give parallel subagents that edit files separate files or directories, and run them one after another when their changes would overlap.
 
 ## Asking questions
 

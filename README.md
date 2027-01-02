@@ -58,7 +58,7 @@ Personal machines (`mise.personal.toml`) link the Antigravity (`agy`) agent conf
 
 Workers delegate exploration and independent work to subagents. They send only questions back, and one completion notice, with `regent message send`, which reaches the orchestrator by the project's key. The orchestrator relays each question to you and sends your answer back with `regent message answer`.
 
-Code review uses Antigravity over [acpx](https://github.com/openclaw/acpx) (`~/.acpx/config.json` registers `agy acp --agent review-lead` as the `agy-review` agent, with read-only tool approval). The `review-lead` agy agent (`antigravity/.gemini/config/agents/`) invokes three `review-pass` subagents on Gemini 4 Hydrogen in parallel, each with one skill from `antigravity/` that owns a group of concerns: `review-correctness` (control flow, edge cases, concurrency, resource lifecycle), `review-safety` (security and trust boundaries, contracts with callers, tests), and `review-design` (success criteria, scope, data flow, layout, slop). Each pass returns findings as JSON (`file`, `line`, `severity`, `claim`, `evidence`, `fix`), and the lead merges them into one reply tagged by concern.
+After verifying and committing, a worker requests one code review with `regent review request` (success criteria on stdin), which runs in the task window's `reviewer` pane (opencode on DeepSeek flash) against `git diff --merge-base origin/main`. The `antigravity/` directory also keeps the `review-lead` and `review-pass` agents alongside the `review-correctness`, `review-safety`, and `review-design` skills (registered via `acpx/.acpx/config.json` as `agy-review`).
 
 ## Per-Machine Overrides
 
